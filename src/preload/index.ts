@@ -7,7 +7,11 @@ const api: GameCenterApi = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
   run: (a) => ipcRenderer.invoke('action:run', a),
-  pickExe: () => ipcRenderer.invoke('dialog:pickExe')
+  pickExe: () => ipcRenderer.invoke('dialog:pickExe'),
+  accounts: () => ipcRenderer.invoke('accounts:status'),
+  connectAccount: (id) => ipcRenderer.invoke('accounts:connect', id),
+  disconnectAccount: (id) => ipcRenderer.invoke('accounts:disconnect', id),
+  steamSignIn: () => ipcRenderer.invoke('accounts:steam')
 };
 
 contextBridge.exposeInMainWorld('gameCenter', api);

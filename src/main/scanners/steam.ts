@@ -135,7 +135,7 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
       notes.push(`Não consegui obter a biblioteca completa: ${(e as Error).message}`);
     }
   } else {
-    notes.push('Mostro só os instalados. Adiciona a tua Steam Web API key nas Definições para ver os jogos por instalar.');
+    notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');
   }
 
   return { platform: 'steam', ok: true, notes, games: [...games.values()] };

@@ -11,6 +11,7 @@ import { scanEa } from './scanners/ea';
 import { scanUbisoft } from './scanners/ubisoft';
 import { scanBattlenet } from './scanners/battlenet';
 import { scanManual } from './scanners/manual';
+import { withOnlineLibrary } from './accounts';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
 
@@ -63,7 +64,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
     const results = await Promise.all(
       ids.map(async (p): Promise<ScanResult> => {
         try {
-          return await scanners[p](settings);
+          return await withOnlineLibrary(await scanners[p](settings));
         } catch (e) {
           return { platform: p, ok: false, error: (e as Error).message, games: [] };
         }

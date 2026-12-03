@@ -14,7 +14,7 @@ interface EpicManifest {
   bIsIncompleteInstall?: boolean;
 }
 
-interface CatalogItem {
+export interface CatalogItem {
   id: string;
   namespace: string;
   title: string;
@@ -72,25 +72,26 @@ export function parseCatCache(raw: string): Game[] {
     return [];
   }
   if (!Array.isArray(items)) return [];
-  const out: Game[] = [];
-  for (const it of items) {
-    if (it.mainGameItem) continue; // DLC / add-on
-    const cats = (it.categories ?? []).map((c) => c.path);
-    if (!cats.includes('games') || cats.includes('addons') || cats.includes('digitalextras')) continue;
-    const appId = it.releaseInfo?.find((r) => r.appId && (!r.platform || r.platform.includes('Windows')))?.appId;
-    if (!appId) continue;
-    out.push({
-      id: `epic:${appId}`,
-      platform: 'epic',
-      platformGameId: appId,
-      title: it.title,
-      installed: false,
-      coverUrl: cover(it.keyImages),
-      launch: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'launch') },
-      install: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'install') }
-    });
-  }
-  return out;
+  return items.map(epicGameFromCatalog).filter((g): g is Game => g !== null);
+}
+
+/** A base game from a catalog item; null for DLC, add-ons and non-games. */
+export function epicGameFromCatalog(it: CatalogItem): Game | null {
+  if (it.mainGameItem) return null; // DLC / add-on
+  const cats = (it.categories ?? []).map((c) => c.path);
+  if (cats.length && (!cats.includes('games') || cats.includes('addons') || cats.includes('digitalextras'))) return null;
+  const appId = it.releaseInfo?.find((r) => r.appId && (!r.platform || r.platform.includes('Windows')))?.appId;
+  if (!appId) return null;
+  return {
+    id: `epic:${appId}`,
+    platform: 'epic',
+    platformGameId: appId,
+    title: it.title,
+    installed: false,
+    coverUrl: cover(it.keyImages),
+    launch: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'launch') },
+    install: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'install') }
+  };
 }
 
 export async function scanEpic(): Promise<ScanResult> {

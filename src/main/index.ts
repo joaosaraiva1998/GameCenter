@@ -3,6 +3,9 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
+import { accountsStatus, connect, disconnect, loginSteam } from './accounts';
+
+const errorResult = (e: unknown) => ({ ok: false, error: (e as Error).message });
 
 const ALLOWED_PROTOCOLS = [
   'steam:',
@@ -79,6 +82,12 @@ app.whenReady().then(() => {
     });
     return r.canceled ? null : r.filePaths[0];
   });
+  ipcMain.handle('accounts:status', () => accountsStatus());
+  ipcMain.handle('accounts:connect', (_e, id: 'epic' | 'gog') =>
+    connect(id).then(() => ({ ok: true }), errorResult)
+  );
+  ipcMain.handle('accounts:disconnect', (_e, id: 'epic' | 'gog') => disconnect(id));
+  ipcMain.handle('accounts:steam', () => loginSteam().then((steamId) => ({ ok: true, steamId }), errorResult));
   createWindow();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

@@ -73,6 +73,11 @@ export interface LibrarySnapshot {
   results: ScanResult[];
 }
 
+export interface AccountsStatus {
+  epic?: { displayName: string };
+  gog?: { displayName: string };
+}
+
 export interface GameCenterApi {
   getLibrary(): Promise<LibrarySnapshot>;
   rescan(): Promise<LibrarySnapshot>;
@@ -80,4 +85,9 @@ export interface GameCenterApi {
   saveSettings(s: Settings): Promise<Settings>;
   run(action: Action): Promise<{ ok: boolean; error?: string }>;
   pickExe(): Promise<string | null>;
+  accounts(): Promise<AccountsStatus>;
+  connectAccount(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
+  disconnectAccount(id: 'epic' | 'gog'): Promise<void>;
+  /** Opens Steam's sign-in page and returns the SteamID64. */
+  steamSignIn(): Promise<{ ok: boolean; steamId?: string; error?: string }>;
 }

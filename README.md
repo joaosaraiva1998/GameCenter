@@ -6,16 +6,20 @@ App de desktop para Windows que junta num só sítio os jogos de todas as tuas p
 
 | Plataforma | Instalados | Por instalar | Como é detetado |
 |---|---|---|---|
-| Steam | ✅ | ✅ (com API key) | `libraryfolders.vdf` + `appmanifest_*.acf`; biblioteca via Steam Web API |
-| Epic Games | ✅ | ✅ | Manifestos em `ProgramData\Epic\...\Manifests`; biblioteca via cache do launcher (`catcache.bin`) |
-| GOG | ✅ | ✅ (com GOG Galaxy) | Registo `GOG.com\Games`; biblioteca via `galaxy-2.0.db` |
+| Steam | ✅ | ✅ (Contas: Web API key) | `libraryfolders.vdf` + `appmanifest_*.acf`; biblioteca via Steam Web API |
+| Epic Games | ✅ | ✅ (Contas: login Epic, ou cache do launcher) | Manifestos em `ProgramData\Epic\...\Manifests`; biblioteca via cache do launcher (`catcache.bin`) |
+| GOG | ✅ | ✅ (Contas: login GOG, ou GOG Galaxy) | Registo `GOG.com\Games`; biblioteca via `galaxy-2.0.db` |
 | Xbox / Microsoft Store | ✅ | — | `Get-AppxPackage` + `MicrosoftGame.config` |
 | EA app | ✅ | — | Registo (desinstalar) + `__Installer\installerdata.xml` |
 | Ubisoft Connect | ✅ | — | Registo `Ubisoft\Launcher\Installs` |
 | Battle.net | ✅ | — | Registo (desinstalar) |
 | Manual | ✅ | — | Qualquer `.exe` que adiciones nas Definições |
 
-Nada sai do teu PC, exceto o pedido à Steam Web API (se configurares a chave) e o download das capas.
+### Contas
+
+No menu **Contas** ligas a Steam (Web API key + "Entrar com Steam" para o SteamID), a Epic e o GOG. O login é feito na página oficial de cada plataforma, numa janela à parte; a app só guarda o token de acesso, encriptado com o DPAPI do Windows (`%APPDATA%\game-center\accounts.bin`). A Epic e o GOG usam as mesmas APIs que launchers open-source como o Legendary e o Heroic.
+
+EA, Ubisoft, Battle.net e Xbox ainda não têm forma de ler a biblioteca completa, por isso aparecem só os instalados.
 
 ## Funcionalidades
 

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { mergeOnline } from '../src/main/accounts/merge';
+import { gogFromProducts } from '../src/main/scanners/gog';
+import { epicGameFromCatalog } from '../src/main/scanners/epic';
+import { ScanResult } from '../src/shared/types';
+
+describe('online libraries', () => {
+  it('keeps installed entries and adds owned ones', () => {
+    const local: ScanResult = {
+      platform: 'epic',
+      ok: true,
+      notes: ['Mostro só os instalados. Abre o launcher da Epic uma vez para eu ver o resto da biblioteca.'],
+      games: [{ id: 'epic:Ginger', platform: 'epic', platformGameId: 'Ginger', title: 'Cyberpunk 2077', installed: true }]
+    };
+    const online = [
+      { id: 'epic:Ginger', platform: 'epic' as const, platformGameId: 'Ginger', title: 'Cyberpunk 2077', installed: false, coverUrl: 'https://c/cp.jpg' },
+      { id: 'epic:Other', platform: 'epic' as const, platformGameId: 'Other', title: 'Outro', installed: false }
+    ];
+    const r = mergeOnline(local, online);
+    expect(r.games).toHaveLength(2);
+    expect(r.games[0]).toMatchObject({ installed: true, coverUrl: 'https://c/cp.jpg' });
+    expect(r.notes).toEqual([]);
+  });
+
+  it('sends GOG installs to the web library when Galaxy is missing', () => {
+    const local: ScanResult = { platform: 'gog', ok: true, notFound: true, games: [] };
+    const r = mergeOnline(local, gogFromProducts([{ id: 1, title: 'Gwent', game_type: 'game' }]));
+    expect(r.notFound).toBe(false);
+    expect(r.games[0].install).toEqual({ kind: 'url', url: 'https://www.gog.com/account' });
+  });
+
+  it('filters GOG DLC and fixes protocol-relative images', () => {
+    const g = gogFromProducts([
+      { id: 1, title: 'Game', game_type: 'game', images: { logo2x: '//images.gog.com/a.jpg' } },
+      { id: 2, title: 'DLC', game_type: 'dlc' }
+    ]);
+    expect(g).toHaveLength(1);
+    expect(g[0].coverUrl).toBe('https://images.gog.com/a.jpg');
+  });
+
+  it('turns Epic catalog items into games and skips DLC', () => {
+    const base = { id: 'i', namespace: 'n', title: 'T', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'App' }] };
+    expect(epicGameFromCatalog(base)).toMatchObject({ id: 'epic:App', installed: false });
+    expect(epicGameFromCatalog({ ...base, mainGameItem: {} })).toBeNull();
+  });
+});
