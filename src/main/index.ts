@@ -1,3 +1,4 @@
+import { readRegTree } from './util/registry';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
@@ -24,12 +25,6 @@ const ALLOWED_PROTOCOLS = [
   'https:'
 ];
 
-const EPIC_LAUNCHER_EXES = ['Win64', 'Win32'].map((arch) =>
-  path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Epic Games', 'Launcher', 'Portal', 'Binaries', arch, 'EpicGamesLauncher.exe')
-).concat(['Win64', 'Win32'].map((arch) =>
-  path.join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Epic Games', 'Launcher', 'Portal', 'Binaries', arch, 'EpicGamesLauncher.exe')
-));
-
 function spawnDetached(file: string, args: string[], cwd?: string): Promise<void> {
   const child = spawn(file, args, { cwd: cwd ?? path.dirname(file), detached: true, stdio: 'ignore', windowsHide: false });
   return new Promise<void>((resolve, reject) => {
@@ -41,18 +36,22 @@ function spawnDetached(file: string, args: string[], cwd?: string): Promise<void
   });
 }
 
+/** Exe that Windows runs for a link scheme, or undefined when it can't be read. */
+async function protocolHandlerExe(scheme: string): Promise<string | undefined> {
+  const keys = await readRegTree(`HKCR\\${scheme}\\shell\\open\\command`);
+  const cmd = Object.values(keys[0]?.values ?? {})[0];
+  if (!cmd) return undefined;
+  return (cmd.match(/^"([^"]+)"/)?.[1] ?? cmd.match(/^(.+?\.exe)/i)?.[1])?.trim();
+}
+
 async function openUrl(url: string): Promise<void> {
-  try {
-    await shell.openExternal(url);
-  } catch (e) {
-    // A broken Epic install can leave the link pointing at a missing exe; call the launcher directly.
-    if (url.startsWith('com.epicgames.launcher:')) {
-      const exe = EPIC_LAUNCHER_EXES.find((p) => existsSync(p));
-      if (exe) return spawnDetached(exe, [url]);
-      throw new Error('O launcher da Epic não está a responder. Repara-o em Definições do Windows › Aplicações › Epic Games Launcher › Modificar.');
-    }
-    throw e;
+  // Windows reports success even when the link points at a missing exe, so check first.
+  if (url.startsWith('com.epicgames.launcher:') && process.platform === 'win32') {
+    const exe = await protocolHandlerExe('com.epicgames.launcher');
+    if (exe && !existsSync(exe))
+      throw new Error('O launcher da Epic está avariado. Repara-o em Definições do Windows › Aplicações › Epic Games Launcher › Modificar.');
   }
+  await shell.openExternal(url);
 }
 
 async function runAction(a: Action): Promise<{ ok: boolean; error?: string }> {

@@ -72,6 +72,30 @@ export function parseEpicManifest(json: string): Game | null {
   };
 }
 
+const NOT_GAME_EXE = /(launcher|crash|report|setup|unins|redist|helper|updater|anticheat|eac|vc_|dxsetup|uploader)/i;
+/** Folders where games usually keep their real exe, relative to the install folder. */
+export const GAME_EXE_DIRS = ['bin/x64', 'bin/win64', 'Binaries/Win64', 'x64', ''];
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Picks the game's own exe when the manifest only names a pre-launcher (which
+ * typically quits straight away without the Epic launcher behind it).
+ */
+export function pickGameExe(title: string, folders: { dir: string; files: string[] }[]): string | undefined {
+  const want = squash(title);
+  for (const { dir, files } of folders) {
+    const exes = files.filter((f) => f.toLowerCase().endsWith('.exe') && !NOT_GAME_EXE.test(f));
+    const named = exes.find((f) => {
+      const n = squash(f.replace(/\.exe$/i, '').replace(/-(win64-)?shipping$/i, ''));
+      return n.length > 2 && (want.startsWith(n) || n.startsWith(want));
+    });
+    if (named) return path.join(dir, named);
+    if (exes.length === 1 && dir) return path.join(dir, exes[0]);
+  }
+  return undefined;
+}
+
 /** Decodes the launcher's catalog cache (base64-encoded JSON array). */
 export function parseCatCache(raw: string): Game[] {
   let items: CatalogItem[];
@@ -133,6 +157,14 @@ export async function scanEpic(): Promise<ScanResult> {
     // A downloaded-but-not-applied update leaves its manifest in .egstore\Pending
     const pending = (JSON.parse(text!) as EpicManifest).PendingManifestPath;
     if (g.update && (await exists(pending))) g.update.status = 'available';
+    const fb = g.launchFallback;
+    if (fb?.kind === 'exe' && g.installPath && /launcher/i.test(path.basename(fb.path))) {
+      const folders = await Promise.all(
+        GAME_EXE_DIRS.map(async (d) => ({ dir: path.join(g.installPath!, d), files: await listDir(path.join(g.installPath!, d)) }))
+      );
+      const exe = pickGameExe(g.title, folders);
+      if (exe) g.launchFallback = { kind: 'exe', path: exe, cwd: path.dirname(exe) };
+    }
     const cached = games.get(g.platformGameId);
     games.set(g.platformGameId, { ...g, coverUrl: cached?.coverUrl ?? g.coverUrl });
   }
