@@ -111,6 +111,9 @@ function createWindow(): void {
 
 keepGameCenterData();
 
+// Chromium sometimes leaves low-res tiles on screen (blurry sidebar/top bar) until a repaint.
+app.commandLine.appendSwitch('disable-low-res-tiling');
+
 protocol.registerSchemesAsPrivileged([{ scheme: ART_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 /** Serves Steam's locally cached artwork as ghimg://steam/<appid>/<kind>. */

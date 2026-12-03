@@ -21,7 +21,7 @@ describe('steam updates (values from a real PC)', () => {
   it('small pending update', () => {
     const g = parseAppManifest(acf('1203620', 6, '27063612', '27093864', 1527232, 0), 'D:\\SteamLibrary')!;
     expect(g.update).toMatchObject({ status: 'available', remainingBytes: 1527232, latestVersion: 'build 27093864' });
-    expect(g.updateAction).toEqual({ kind: 'url', url: 'steam://open/downloads' });
+    expect(g.updateAction).toEqual({ kind: 'url', url: 'steam://nav/downloads' });
   });
   it('paused update', () => {
     const g = parseAppManifest(acf('2483190', 518, '24831005', '25104224', 2356287927, 0), 'D:\\SteamLibrary')!;

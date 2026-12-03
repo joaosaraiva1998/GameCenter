@@ -57,7 +57,7 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
   if (size > 0) g.sizeBytes = size;
   if (g.installed) {
     g.update = steamUpdateInfo(st);
-    g.updateAction = { kind: 'url', url: 'steam://open/downloads' };
+    g.updateAction = { kind: 'url', url: 'steam://nav/downloads' };
     g.verifyAction = { kind: 'url', url: `steam://validate/${appId}` };
   }
   return g;

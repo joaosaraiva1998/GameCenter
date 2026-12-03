@@ -272,7 +272,7 @@ export function App() {
               onUpdate={(g) => run(g, 'update')}
               onLaunch={(g) => run(g, 'launch')}
               onOpenSteamDownloads={async () => {
-                await window.gameCenter.run({ kind: 'url', url: 'steam://open/downloads' });
+                await window.gameCenter.run({ kind: 'url', url: 'steam://nav/downloads' });
                 setToast('A abrir as transferências da Steam…');
               }}
             />

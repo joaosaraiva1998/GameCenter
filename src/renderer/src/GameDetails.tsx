@@ -119,7 +119,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             </p>
           )}
           {game.platform === 'steam' && pending && (
-            <p className="muted small">A Steam não deixa outras apps iniciar atualizações: "Atualizar na Steam" abre as transferências, onde a atualização arranca (ou carregas em retomar, se estiver em pausa). Também atualiza sozinha quando abres o jogo.</p>
+            <p className="muted small">A Steam não deixa outras apps iniciar atualizações. "Atualizar na Steam" abre as transferências: carrega no botão de transferir ao lado do jogo. Se o jogo estiver em "Atualizar ao iniciar", também atualiza quando o abres.</p>
           )}
         </div>
       </div>
