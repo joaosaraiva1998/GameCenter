@@ -108,11 +108,17 @@ export function App() {
 
   const platformCounts = useMemo(() => {
     const c: Partial<Record<PlatformId, number>> = {};
-    for (const g of visibleGames) c[g.platform] = (c[g.platform] ?? 0) + 1;
+    for (const g of applyFilters(allGames, { ...filters, platforms: [] }, fav, hidden)) c[g.platform] = (c[g.platform] ?? 0) + 1;
     return c;
-  }, [visibleGames]);
+  }, [allGames, filters, fav, hidden]);
 
-  const genres = useMemo(() => genreCounts(visibleGames), [visibleGames]);
+  // Counts follow the other active filters, so each number is what you get by picking that genre.
+  const genres = useMemo(() => {
+    const base = applyFilters(allGames, { ...filters, genres: [] }, fav, hidden);
+    const counts = genreCounts(base);
+    const missing = filters.genres.filter((x) => !counts.some(([n]) => n === x));
+    return [...counts, ...missing.map((x): [string, number] => [x, 0])];
+  }, [allGames, filters, fav, hidden]);
 
   const updateSettings = async (next: Settings) => setSettings(await window.gameCenter.saveSettings(next));
 
@@ -304,7 +310,7 @@ export function App() {
                     Todas
                   </button>
                   {(Object.keys(PLATFORM_LABELS) as PlatformId[])
-                    .filter((p) => platformCounts[p])
+                    .filter((p) => platformCounts[p] || filters.platforms.includes(p))
                     .map((p) => {
                       const on = filters.platforms.includes(p);
                       return (
@@ -315,7 +321,7 @@ export function App() {
                             setFilters({ ...filters, platforms: on ? filters.platforms.filter((x) => x !== p) : [...filters.platforms, p] })
                           }
                         >
-                          <span className={`dot ${p}`} /> {PLATFORM_LABELS[p]} <span className="chip-count">{platformCounts[p]}</span>
+                          <span className={`dot ${p}`} /> {PLATFORM_LABELS[p]} <span className="chip-count">{platformCounts[p] ?? 0}</span>
                         </button>
                       );
                     })}
