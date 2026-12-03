@@ -25,6 +25,20 @@ export type Action =
   | { kind: 'exe'; path: string; args?: string[]; cwd?: string }
   | { kind: 'folder'; path: string };
 
+export type UpdateStatus = 'upToDate' | 'available' | 'downloading' | 'paused' | 'unknown';
+
+export interface UpdateInfo {
+  status: UpdateStatus;
+  installedVersion?: string;
+  latestVersion?: string;
+  /** Bytes still to download for the pending update */
+  remainingBytes?: number;
+  /** 0..1 when an update has started */
+  progress?: number;
+  /** ISO date of the last update */
+  lastUpdated?: string;
+}
+
 export interface Game {
   /** Stable id: `${platform}:${platformId}` */
   id: string;
@@ -40,6 +54,11 @@ export interface Game {
   heroUrl?: string;
   launch?: Action;
   install?: Action;
+  update?: UpdateInfo;
+  /** Opens the launcher where the pending update is downloaded */
+  updateAction?: Action;
+  /** Checks the game files for damage (Steam) */
+  verifyAction?: Action;
 }
 
 export interface ScanResult {

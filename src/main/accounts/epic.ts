@@ -123,3 +123,13 @@ export async function epicAccount(): Promise<{ displayName: string } | undefined
 }
 
 export const logoutEpic = () => setToken('epic', undefined);
+
+const ASSETS = 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/public/assets/Windows?label=Live';
+
+/** Latest build version per appName from the Epic launcher service, or undefined if not connected. */
+export async function fetchEpicLatestVersions(): Promise<Map<string, string> | undefined> {
+  const t = await validToken();
+  if (!t) return undefined;
+  const assets = await getJson<{ appName: string; buildVersion: string }[]>(ASSETS, t.accessToken);
+  return new Map(assets.map((a) => [a.appName, a.buildVersion]));
+}

@@ -5,11 +5,14 @@ import { SettingsDialog } from './SettingsDialog';
 import { AccountsDialog } from './AccountsDialog';
 import { GameTile, RunKind } from './GameTile';
 import { Hero } from './Hero';
+import { GameDetails, DetailAction } from './GameDetails';
+import { UpdatesView } from './UpdatesView';
+import { hasPendingUpdate } from './updates';
 import { FilterPanel } from './FilterPanel';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, pickFeatured } from './filters';
-import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon } from './icons';
+import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
 
-type View = 'home' | 'library';
+type View = 'home' | 'library' | 'updates';
 const FILTERS_KEY = 'gc.filters';
 
 function loadFilters(): Filters {
@@ -51,6 +54,7 @@ export function App() {
   const [showFilters, setShowFilters] = useState(false);
   const [dialog, setDialog] = useState<null | 'settings' | 'accounts'>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
 
   const rescan = useCallback(async () => {
     setScanning(true);
@@ -105,13 +109,24 @@ export function App() {
     else setToast(adding ? `${g.title} ocultado` : `${g.title} voltou à biblioteca`);
   };
 
-  const run = async (g: Game, which: RunKind) => {
-    const action = which === 'folder' ? (g.installPath ? { kind: 'folder' as const, path: g.installPath } : undefined) : g[which];
+  const run = async (g: Game, which: RunKind | DetailAction) => {
+    const action =
+      which === 'folder'
+        ? g.installPath
+          ? { kind: 'folder' as const, path: g.installPath }
+          : undefined
+        : which === 'update'
+          ? g.updateAction
+          : which === 'verify'
+            ? g.verifyAction
+            : g[which];
     if (!action) return setToast('Esta ação não está disponível para este jogo.');
     const r = await window.gameCenter.run(action);
     setToast(
       r.ok
-        ? `${which === 'install' ? 'A abrir' : which === 'folder' ? 'A abrir a pasta de' : 'A iniciar'} ${g.title}…`
+        ? `${
+            which === 'install' ? 'A abrir' : which === 'folder' ? 'A abrir a pasta de' : which === 'update' ? 'A abrir a atualização de' : which === 'verify' ? 'A verificar' : 'A iniciar'
+          } ${g.title}…`
         : `Erro: ${r.error}`
     );
   };
@@ -126,8 +141,11 @@ export function App() {
       onRun={(w) => run(g, w)}
       onToggleFavorite={() => toggleIn('favorites', g)}
       onToggleHidden={() => toggleIn('hidden', g)}
+      onOpen={() => setDetailsId(g.id)}
     />
   );
+  const details = detailsId ? allGames.find((g) => g.id === detailsId) : undefined;
+  const pendingUpdates = visibleGames.filter(hasPendingUpdate);
 
   const openLibrary = (patch: Partial<Filters> = {}) => {
     setFilters((f) => ({ ...f, ...patch }));
@@ -154,6 +172,10 @@ export function App() {
         </button>
         <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title="Biblioteca">
           <LibraryIcon /> <span>Biblioteca</span>
+        </button>
+        <button className={view === 'updates' ? 'active' : ''} onClick={() => setView('updates')} title="Atualizações">
+          <UpdateIcon /> <span>Atualizações</span>
+          {pendingUpdates.length > 0 && <b className="rail-badge">{pendingUpdates.length}</b>}
         </button>
         <div className="rail-spacer" />
         <button onClick={rescan} disabled={scanning} title="Atualizar biblioteca" className={scanning ? 'spinning' : ''}>
@@ -187,7 +209,18 @@ export function App() {
         </header>
 
         <div className="content">
-          {view === 'home' ? (
+          {view === 'updates' ? (
+            <UpdatesView
+              games={visibleGames}
+              onOpen={(g) => setDetailsId(g.id)}
+              onUpdate={(g) => run(g, 'update')}
+              onLaunch={(g) => run(g, 'launch')}
+              onOpenSteamDownloads={async () => {
+                await window.gameCenter.run({ kind: 'url', url: 'steam://open/downloads' });
+                setToast('A abrir as transferências da Steam…');
+              }}
+            />
+          ) : view === 'home' ? (
             <>
               {featured ? (
                 <Hero game={featured} favorite={fav.has(featured.id)} onRun={(w) => run(featured, w)} onToggleFavorite={() => toggleIn('favorites', featured)} />
@@ -195,6 +228,12 @@ export function App() {
                 <div className="empty">{scanning ? 'A procurar jogos nas tuas plataformas…' : 'Ainda não encontrei jogos. Liga as tuas contas em Contas ou adiciona jogos nas Definições.'}</div>
               )}
               <div className="rows">
+                {pendingUpdates.length > 0 && (
+                  <button className="update-banner" onClick={() => setView('updates')}>
+                    <UpdateIcon width={18} /> {pendingUpdates.length === 1 ? '1 jogo tem' : `${pendingUpdates.length} jogos têm`} atualizações por instalar
+                    <span className="link">Ver atualizações</span>
+                  </button>
+                )}
                 <Row title="Favoritos" games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g)} />
                 <Row title="Mais jogados" games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g)} />
                 <Row title="Instalados" games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g)} />
@@ -273,6 +312,17 @@ export function App() {
             if (next) await updateSettings(next);
             rescan();
           }}
+        />
+      )}
+      {details && (
+        <GameDetails
+          game={details}
+          favorite={fav.has(details.id)}
+          hidden={hidden.has(details.id)}
+          onClose={() => setDetailsId(null)}
+          onRun={(a) => run(details, a)}
+          onToggleFavorite={() => toggleIn('favorites', details)}
+          onToggleHidden={() => toggleIn('hidden', details)}
         />
       )}
       {toast && <div className="toast">{toast}</div>}

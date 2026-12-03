@@ -35,6 +35,7 @@ export function FilterPanel({ filters, onChange, open, onToggle, activeCount }: 
             ['installed', 'Instalados'],
             ['notInstalled', 'Por instalar'],
             ['favorites', '★ Favoritos'],
+            ['updates', 'Com atualização'],
             ['hidden', 'Ocultos']
           ]}
         />

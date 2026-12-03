@@ -11,6 +11,8 @@ interface EpicManifest {
   CatalogNamespace?: string;
   CatalogItemId?: string;
   InstallSize?: number;
+  AppVersionString?: string;
+  PendingManifestPath?: string;
   bIsIncompleteInstall?: boolean;
 }
 
@@ -58,6 +60,9 @@ export function parseEpicManifest(json: string): Game | null {
     installed: !m.bIsIncompleteInstall,
     installPath: m.InstallLocation,
     sizeBytes: m.InstallSize,
+    update: { status: 'unknown', installedVersion: m.AppVersionString },
+    // The Epic launcher applies pending updates when the game is opened from it
+    updateAction: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'launch') },
     launch: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'launch') },
     install: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'install') }
   };
@@ -118,6 +123,9 @@ export async function scanEpic(): Promise<ScanResult> {
     const text = await readText(path.join(manifestsDir, f));
     const g = text ? parseEpicManifest(text) : null;
     if (!g) continue;
+    // A downloaded-but-not-applied update leaves its manifest in .egstore\Pending
+    const pending = (JSON.parse(text!) as EpicManifest).PendingManifestPath;
+    if (g.update && (await exists(pending))) g.update.status = 'available';
     const cached = games.get(g.platformGameId);
     games.set(g.platformGameId, { ...g, coverUrl: cached?.coverUrl ?? g.coverUrl });
   }

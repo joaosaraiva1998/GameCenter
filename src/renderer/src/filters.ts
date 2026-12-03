@@ -1,6 +1,7 @@
 import { Game, PlatformId } from '../../shared/types';
+import { hasPendingUpdate } from './updates';
 
-export type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites' | 'hidden';
+export type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'hidden';
 export type PlaytimeFilter = 'any' | 'never' | 'lt10' | '10to50' | 'gt50';
 export type SizeFilter = 'any' | 'lt10' | '10to50' | 'gt50';
 export type SortKey = 'az' | 'za' | 'playtime' | 'size' | 'platform' | 'installedFirst';
@@ -75,7 +76,8 @@ export function applyFilters(games: Game[], f: Filters, favorites: Set<string>, 
         f.status === 'hidden' ||
         (f.status === 'installed' && g.installed) ||
         (f.status === 'notInstalled' && !g.installed) ||
-        (f.status === 'favorites' && favorites.has(g.id))) &&
+        (f.status === 'favorites' && favorites.has(g.id)) ||
+        (f.status === 'updates' && hasPendingUpdate(g))) &&
       matchPlaytime(g, f.playtime) &&
       matchSize(g, f.size) &&
       (!q || normalize(g.title).includes(q))

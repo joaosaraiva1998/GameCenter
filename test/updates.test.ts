@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { parseAppManifest } from '../src/main/scanners/steam';
+import { applyEpicVersions } from '../src/main/accounts/merge';
+import { applyFilters, DEFAULT_FILTERS } from '../src/renderer/src/filters';
+import { ScanResult } from '../src/shared/types';
+
+const acf = (id: string, flags: number, build: string, target: string, toDl: number, dl: number) => `"AppState"
+{
+	"appid"		"${id}"
+	"name"		"Game ${id}"
+	"StateFlags"		"${flags}"
+	"installdir"		"g${id}"
+	"LastUpdated"		"1796234190"
+	"buildid"		"${build}"
+	"TargetBuildID"		"${target}"
+	"BytesToDownload"		"${toDl}"
+	"BytesDownloaded"		"${dl}"
+}`;
+
+describe('steam updates (values from a real PC)', () => {
+  it('small pending update', () => {
+    const g = parseAppManifest(acf('1203620', 6, '27063612', '27093864', 1527232, 0), 'D:\\SteamLibrary')!;
+    expect(g.update).toMatchObject({ status: 'available', remainingBytes: 1527232, latestVersion: 'build 27093864' });
+    expect(g.updateAction).toEqual({ kind: 'url', url: 'steam://open/downloads' });
+  });
+  it('paused update', () => {
+    const g = parseAppManifest(acf('2483190', 518, '24831005', '25104224', 2356287927, 0), 'D:\\SteamLibrary')!;
+    expect(g.update?.status).toBe('paused');
+    expect(g.update?.remainingBytes).toBe(2356287927);
+  });
+  it('up to date even with a stale download size', () => {
+    const g = parseAppManifest(acf('1551360', 4, '21856128', '21856128', 148296117072, 148296117072), 'D:\\SteamLibrary')!;
+    expect(g.update?.status).toBe('upToDate');
+    expect(g.update?.remainingBytes).toBeUndefined();
+    expect(g.update?.lastUpdated).toBe(new Date(1796234190 * 1000).toISOString());
+  });
+  it('TargetBuildID 0 means nothing pending', () => {
+    expect(parseAppManifest(acf('489830', 4, '24914197', '0', 0, 0), 'D:\\x')!.update?.status).toBe('upToDate');
+  });
+  it('shows download progress', () => {
+    const g = parseAppManifest(acf('1', 4 + 2 + 1048576, '1', '2', 1000, 250), 'D:\\x')!;
+    expect(g.update).toMatchObject({ status: 'downloading', remainingBytes: 750, progress: 0.25 });
+  });
+});
+
+describe('epic updates', () => {
+  it('compares installed and latest builds', () => {
+    const r: ScanResult = {
+      platform: 'epic',
+      ok: true,
+      games: [
+        { id: 'epic:Ginger', platform: 'epic', platformGameId: 'Ginger', title: 'Cyberpunk 2077', installed: true, update: { status: 'unknown', installedVersion: 'Build_A' } },
+        { id: 'epic:Other', platform: 'epic', platformGameId: 'Other', title: 'Other', installed: true, update: { status: 'unknown', installedVersion: 'v1' } }
+      ]
+    };
+    applyEpicVersions(r, new Map([['Ginger', 'Build_B'], ['Other', 'v1']]));
+    expect(r.games[0].update).toMatchObject({ status: 'available', latestVersion: 'Build_B' });
+    expect(r.games[1].update?.status).toBe('upToDate');
+  });
+});
+
+describe('updates filter', () => {
+  it('lists only installed games with a pending update', () => {
+    const games = [
+      parseAppManifest(acf('1', 6, '1', '2', 10, 0), 'D:\\x')!,
+      parseAppManifest(acf('2', 4, '1', '1', 0, 0), 'D:\\x')!
+    ];
+    expect(applyFilters(games, { ...DEFAULT_FILTERS, status: 'updates' }, new Set(), new Set()).map((g) => g.platformGameId)).toEqual(['1']);
+  });
+});

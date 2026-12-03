@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { Game, ScanResult, Settings } from '../../shared/types';
+import { Game, ScanResult, Settings, UpdateInfo } from '../../shared/types';
 import { child, parseVdf, str, VdfNode } from '../util/vdf';
 import { listDir, readText, exists } from '../util/fs';
 import { readRegValue } from '../util/registry';
@@ -51,7 +51,44 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
   if (dir) g.installPath = path.join(libraryPath, 'steamapps', 'common', dir);
   const size = Number(str(st, 'sizeondisk'));
   if (size > 0) g.sizeBytes = size;
+  if (g.installed) {
+    g.update = steamUpdateInfo(st);
+    g.updateAction = { kind: 'url', url: 'steam://open/downloads' };
+    g.verifyAction = { kind: 'url', url: `steam://validate/${appId}` };
+  }
   return g;
+}
+
+// EAppState bits from the Steam client
+const UPDATE_REQUIRED = 2;
+const UPDATE_RUNNING = 256;
+const UPDATE_PAUSED = 512;
+const UPDATE_STARTED = 1024;
+const DOWNLOADING = 1048576;
+
+export function steamUpdateInfo(st: VdfNode | undefined): UpdateInfo {
+  const flags = Number(str(st, 'stateflags') ?? '4');
+  const build = str(st, 'buildid');
+  const target = str(st, 'targetbuildid');
+  const last = Number(str(st, 'lastupdated'));
+  const toDownload = Number(str(st, 'bytestodownload') ?? 0);
+  const downloaded = Number(str(st, 'bytesdownloaded') ?? 0);
+  const pending = (flags & UPDATE_REQUIRED) !== 0 || (!!target && target !== '0' && target !== build);
+  const info: UpdateInfo = {
+    status: 'upToDate',
+    installedVersion: build ? `build ${build}` : undefined,
+    lastUpdated: last > 0 ? new Date(last * 1000).toISOString() : undefined
+  };
+  if (!pending) return info;
+  info.latestVersion = target && target !== '0' ? `build ${target}` : undefined;
+  // BytesToDownload keeps the size of the last download, so only trust it while an update is pending
+  if (toDownload > 0) {
+    info.remainingBytes = Math.max(0, toDownload - downloaded);
+    if (downloaded > 0) info.progress = Math.min(1, downloaded / toDownload);
+  }
+  info.status =
+    flags & (UPDATE_RUNNING | DOWNLOADING) ? 'downloading' : flags & (UPDATE_PAUSED | UPDATE_STARTED) ? 'paused' : 'available';
+  return info;
 }
 
 /** Returns the SteamID64 of the most recent logged-in account, if any. */

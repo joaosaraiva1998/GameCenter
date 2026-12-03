@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import { Game, PLATFORM_LABELS } from '../../shared/types';
+import { DownloadIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
+import { Cover, formatHours, formatSize } from './GameTile';
+import { hasPendingUpdate, updateLabel } from './updates';
+
+export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify';
+
+interface Props {
+  game: Game;
+  favorite: boolean;
+  hidden: boolean;
+  onClose(): void;
+  onRun(a: DetailAction): void;
+  onToggleFavorite(): void;
+  onToggleHidden(): void;
+}
+
+function fmtDate(iso?: string): string | null {
+  if (!iso) return null;
+  return new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFavorite, onToggleHidden }: Props) {
+  const [heroOk, setHeroOk] = useState(true);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const pending = hasPendingUpdate(game);
+  const u = game.update;
+  const bg = heroOk && game.heroUrl ? game.heroUrl : game.coverUrl;
+
+  const facts: [string, string | null | undefined][] = [
+    ['Plataforma', PLATFORM_LABELS[game.platform]],
+    ['Estado', game.installed ? 'Instalado' : 'Não instalado'],
+    ['Atualizações', game.installed ? updateLabel(game) : null],
+    ['Versão instalada', u?.installedVersion],
+    ['Versão mais recente', pending ? u?.latestVersion : null],
+    ['Por descarregar', pending ? formatSize(u?.remainingBytes) : null],
+    ['Última atualização', fmtDate(u?.lastUpdated)],
+    ['Tamanho no disco', formatSize(game.sizeBytes)],
+    ['Tempo de jogo', formatHours(game.playtimeMinutes)],
+    ['Pasta', game.installed ? game.installPath : null]
+  ];
+
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="details">
+        <div className="details-hero">
+          {bg && <img className={bg === game.coverUrl ? 'blur' : ''} src={bg} alt="" onError={() => setHeroOk(false)} />}
+          <div className="hero-shade" />
+          <button className="icon-btn details-close" onClick={onClose} aria-label="Fechar">✕</button>
+          <div className="details-head">
+            <Cover game={game} className="details-cover" />
+            <div>
+              <div className="hero-kicker">{PLATFORM_LABELS[game.platform]}</div>
+              <h1>{game.title}</h1>
+              {pending && (
+                <div className={`update-pill ${u?.status}`}>
+                  <UpdateIcon width={14} /> {updateLabel(game)}
+                  {u?.remainingBytes ? ` · ${formatSize(u.remainingBytes)}` : ''}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="details-actions">
+          {game.installed ? (
+            <button className="btn-play big" onClick={() => onRun('launch')} disabled={!game.launch}>
+              <PlayIcon width={18} /> Jogar
+            </button>
+          ) : (
+            <button className="btn-install big" onClick={() => onRun('install')} disabled={!game.install}>
+              <DownloadIcon width={18} /> Instalar
+            </button>
+          )}
+          {game.installed && game.updateAction && (
+            <button className={`big ${pending ? 'btn-update' : 'btn-ghost'}`} onClick={() => onRun('update')}>
+              <UpdateIcon width={18} /> {pending ? 'Atualizar' : 'Procurar atualizações'}
+            </button>
+          )}
+          <button className={`btn-ghost big ${favorite ? 'fav-on' : ''}`} onClick={onToggleFavorite}>
+            <StarIcon filled={favorite} width={18} height={18} /> {favorite ? 'Nos favoritos' : 'Adicionar aos favoritos'}
+          </button>
+        </div>
+
+        <div className="details-body">
+          <dl className="facts">
+            {facts
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="details-links">
+            {game.installed && game.installPath && <button className="btn-ghost" onClick={() => onRun('folder')}>Abrir pasta do jogo</button>}
+            {game.installed && game.install && <button className="btn-ghost" onClick={() => onRun('install')}>Abrir no launcher</button>}
+            {game.verifyAction && <button className="btn-ghost" onClick={() => onRun('verify')}>Verificar ficheiros</button>}
+            <button className="btn-ghost" onClick={onToggleHidden}>{hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo'}</button>
+          </div>
+          {game.installed && u?.status === 'unknown' && (
+            <p className="muted small">
+              {game.platform === 'epic'
+                ? 'Liga a conta Epic em Contas para eu comparar com a versão mais recente. "Atualizar" abre o jogo pela Epic, que aplica atualizações antes de o iniciar.'
+                : 'Esta plataforma não indica se há atualizações.'}
+            </p>
+          )}
+          {game.platform === 'steam' && pending && (
+            <p className="muted small">"Atualizar" abre as transferências da Steam, onde a atualização é descarregada.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

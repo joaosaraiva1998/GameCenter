@@ -26,3 +26,18 @@ export function mergeOnline(local: ScanResult, online: Game[]): ScanResult {
     games: [...byId.values()]
   };
 }
+
+/** Marks installed Epic games as up to date or with an update, comparing with the latest builds. */
+export function applyEpicVersions(r: ScanResult, latest: Map<string, string>): ScanResult {
+  for (const g of r.games) {
+    if (!g.installed || !g.update?.installedVersion) continue;
+    const newest = latest.get(g.platformGameId);
+    if (!newest) continue;
+    g.update = {
+      ...g.update,
+      latestVersion: newest,
+      status: newest === g.update.installedVersion ? 'upToDate' : 'available'
+    };
+  }
+  return r;
+}

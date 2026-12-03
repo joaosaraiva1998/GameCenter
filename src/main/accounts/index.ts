@@ -1,7 +1,7 @@
 import { AccountsStatus, ScanResult } from '../../shared/types';
-import { mergeOnline } from './merge';
+import { applyEpicVersions, mergeOnline } from './merge';
 import { detectSteamId } from '../scanners/steam';
-import { epicAccount, fetchEpicLibrary, loginEpic, logoutEpic } from './epic';
+import { epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, loginEpic, logoutEpic } from './epic';
 import { fetchGogLibrary, gogAccount, loginGog, logoutGog } from './gog';
 
 export { loginSteam } from './steam';
@@ -23,7 +23,16 @@ export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {
   if (!fetcher) return r;
   try {
     const online = await fetcher();
-    return online ? mergeOnline(r, online) : r;
+    let out = online ? mergeOnline(r, online) : r;
+    if (r.platform === 'epic' && online) {
+      try {
+        const latest = await fetchEpicLatestVersions();
+        if (latest) out = applyEpicVersions(out, latest);
+      } catch (e) {
+        console.error('[accounts] não consegui ver as versões da Epic', e);
+      }
+    }
+    return out;
   } catch (e) {
     return { ...r, notes: [...(r.notes ?? []), `Não consegui ler a biblioteca da conta: ${(e as Error).message}`] };
   }

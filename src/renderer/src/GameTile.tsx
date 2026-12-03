@@ -1,6 +1,8 @@
+import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
-import { DownloadIcon, MoreIcon, PlayIcon, StarIcon } from './icons';
+import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
+import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
 export type RunKind = 'launch' | 'install' | 'folder';
@@ -13,6 +15,8 @@ export interface TileProps {
   onRun(which: RunKind): void;
   onToggleFavorite(): void;
   onToggleHidden(): void;
+  /** Opens the game's details */
+  onOpen(): void;
 }
 
 export function initials(t: string): string {
@@ -55,7 +59,7 @@ export function Cover({ game, className }: { game: Game; className?: string }) {
   );
 }
 
-function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, close }: TileProps & { close(): void }) {
+function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, onOpen, close }: TileProps & { close(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
@@ -76,6 +80,7 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
   return (
     <div className="menu" ref={ref}>
       {game.installed ? item('Jogar', () => onRun('launch')) : game.install && item('Instalar', () => onRun('install'))}
+      {item('Ver detalhes', onOpen)}
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
@@ -85,7 +90,12 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
 }
 
 export function GameTile(props: TileProps) {
-  const { game, favorite, view = 'grid', onRun, onToggleFavorite } = props;
+  const { game, favorite, view = 'grid', onRun, onToggleFavorite, onOpen } = props;
+  const pending = hasPendingUpdate(game);
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
   const [menu, setMenu] = useState(false);
   const primary = () => onRun(game.installed ? 'launch' : 'install');
   const meta = [PLATFORM_LABELS[game.platform], formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
@@ -94,21 +104,21 @@ export function GameTile(props: TileProps) {
 
   if (view === 'list') {
     return (
-      <div className={`list-row ${game.installed ? '' : 'not-installed'}`} onDoubleClick={primary}>
+      <div className={`list-row clickable ${game.installed ? '' : 'not-installed'}`} onClick={onOpen} onDoubleClick={primary}>
         <Cover game={game} className="list-cover" />
         <div className="grow">
           <div className="title">{game.title}</div>
           <div className="muted small">{meta}</div>
         </div>
-        <span className={`status ${game.installed ? 'on' : ''}`}>{game.installed ? 'Instalado' : 'Por instalar'}</span>
-        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
+        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar'}</span>
+        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={stop(onToggleFavorite)}>
           <StarIcon filled={favorite} />
         </button>
-        <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={primary} disabled={!(game.installed ? game.launch : game.install)}>
+        <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={stop(primary)} disabled={!(game.installed ? game.launch : game.install)}>
           {game.installed ? <PlayIcon width={16} /> : <DownloadIcon width={16} />}
           {game.installed ? 'Jogar' : 'Instalar'}
         </button>
-        <div className="menu-anchor">
+        <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
           <button className="icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
             <MoreIcon />
           </button>
@@ -122,8 +132,9 @@ export function GameTile(props: TileProps) {
     <div
       className={`tile ${view} ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
       tabIndex={0}
+      onClick={onOpen}
       onDoubleClick={primary}
-      onKeyDown={(e) => e.key === 'Enter' && primary()}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenu(true);
@@ -133,10 +144,11 @@ export function GameTile(props: TileProps) {
         <Cover game={game} />
         {favorite && <span className="tile-fav" title="Favorito"><StarIcon filled width={16} height={16} /></span>}
         {!game.installed && <span className="tile-dl" title="Não instalado"><DownloadIcon width={16} height={16} /></span>}
+        {pending && <span className="tile-upd" title="Atualização disponível"><UpdateIcon width={13} height={13} /> Atualização</span>}
         <span className={`tile-platform ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
         <div className="tile-overlay">
           <div className="tile-title">{game.title}</div>
-          <div className="tile-actions">
+          <div className="tile-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={primary} disabled={!(game.installed ? game.launch : game.install)}>
               {game.installed ? <PlayIcon width={15} /> : <DownloadIcon width={15} />}
               {game.installed ? 'Jogar' : 'Instalar'}
@@ -149,7 +161,11 @@ export function GameTile(props: TileProps) {
             </button>
           </div>
         </div>
-        {menu && <TileMenu {...props} close={() => setMenu(false)} />}
+        {menu && (
+          <div onClick={(e) => e.stopPropagation()}>
+            <TileMenu {...props} close={() => setMenu(false)} />
+          </div>
+        )}
       </div>
       {view === 'grid' && (
         <div className="tile-caption">
