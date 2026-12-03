@@ -2,7 +2,7 @@ import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { shell } from 'electron';
 import { run } from './util/exec';
-import { findSteamRoot, setAutoUpdateBehavior, steamManifestFiles } from './scanners/steam';
+import { findSteamRoot, prepareAutoUpdate, steamManifestFiles } from './scanners/steam';
 
 async function steamRunning(): Promise<boolean> {
   try {
@@ -29,7 +29,7 @@ export async function keepSteamGamesUpdated(): Promise<{ ok: boolean; changed: n
   const todo: { file: string }[] = [];
   for (const file of files) {
     const text = await fs.readFile(file, 'utf8').catch(() => '');
-    if (setAutoUpdateBehavior(text, 0) !== null) todo.push({ file });
+    if (prepareAutoUpdate(text) !== null) todo.push({ file });
   }
   if (!todo.length) return { ok: true, changed: 0 };
 
@@ -45,7 +45,7 @@ export async function keepSteamGamesUpdated(): Promise<{ ok: boolean; changed: n
   for (const { file } of todo) {
     // Re-read: Steam may have rewritten the manifest while closing.
     const text = await fs.readFile(file, 'utf8').catch(() => '');
-    const next = setAutoUpdateBehavior(text, 0);
+    const next = prepareAutoUpdate(text);
     if (next === null) continue;
     await fs.writeFile(file, next, 'utf8');
     changed++;

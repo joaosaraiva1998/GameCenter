@@ -57,7 +57,7 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
   if (size > 0) g.sizeBytes = size;
   if (g.installed) {
     g.update = steamUpdateInfo(st);
-    if (str(st, 'autoupdatebehavior') === '1') g.update.updateOnLaunch = true;
+    if (str(st, 'autoupdatebehavior') === '1' || (flags & 512) === 512) g.update.updateOnLaunch = true;
     g.updateAction = { kind: 'url', url: 'steam://nav/downloads' };
     g.verifyAction = { kind: 'url', url: `steam://validate/${appId}` };
   }
@@ -65,14 +65,23 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
 }
 
 /**
- * Rewrites AutoUpdateBehavior in an appmanifest (0 = always keep updated,
- * 1 = only update on launch, 2 = high priority). Null when nothing changes.
+ * Prepares an appmanifest so Steam downloads its pending update on its own:
+ * AutoUpdateBehavior 0 (always keep updated), clears the UpdatePaused bit and
+ * the update schedule. Null when nothing needs changing.
  */
-export function setAutoUpdateBehavior(acf: string, value: 0 | 1 | 2): string | null {
-  const re = /("AutoUpdateBehavior"\s+")(\d+)(")/i;
-  const m = acf.match(re);
-  if (!m || m[2] === String(value)) return null;
-  return acf.replace(re, `$1${value}$3`);
+export function prepareAutoUpdate(acf: string): string | null {
+  let out = acf;
+  const set = (key: string, f: (v: string) => string) => {
+    const re = new RegExp(`("${key}"\\s+")(\\d+)(")`, 'i');
+    out = out.replace(re, (_m, a: string, v: string, b: string) => `${a}${f(v)}${b}`);
+  };
+  set('AutoUpdateBehavior', () => '0');
+  const flags = Number(out.match(/"StateFlags"\s+"(\d+)"/i)?.[1] ?? 0);
+  if (flags & 2) {
+    set('StateFlags', (v) => String(Number(v) & ~512));
+    set('ScheduledAutoUpdate', () => '0');
+  }
+  return out === acf ? null : out;
 }
 
 // EAppState bits from the Steam client

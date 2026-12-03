@@ -37,7 +37,7 @@ export interface UpdateInfo {
   progress?: number;
   /** ISO date of the last update */
   lastUpdated?: string;
-  /** Steam: the game is set to update only when launched */
+  /** Steam: the update waits for a launch or a click (update-on-launch or paused) */
   updateOnLaunch?: boolean;
 }
 
