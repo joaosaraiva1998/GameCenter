@@ -354,3 +354,5 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .topbar input, .topbar button, .topbar a, .topbar select, .rail button, .rail a, .rail input, .rail-recent { -webkit-app-region: no-drag; }
 .topbar { padding-right: 150px; }
 .rail .rail-top .wordmark, .rail .rail-top .wordmark > span { opacity: 1; }
+.rail.open .rail-top { justify-content: center; }
+.rail.open .wordmark { padding-left: 0; }
