@@ -275,10 +275,10 @@ export function App() {
                 setToast('A abrir as transferências da Steam…');
               }}
               onSteamKeepUpdated={async () => {
-                if (!window.confirm('Os jogos da Steam em "Atualizar ao iniciar" passam a "Manter sempre atualizado", e a Steam começa logo a atualizá-los.\n\nA Steam vai fechar e voltar a abrir. Continuar?')) return;
+                if (!window.confirm('Os jogos da Steam com atualização pendente passam a "Prioridade alta", e a Steam começa logo a atualizá-los.\n\nA Steam vai fechar e voltar a abrir. Continuar?')) return;
                 setToast('A reiniciar a Steam para ativar as atualizações automáticas…');
                 const r = await window.gameCenter.steamKeepUpdated();
-                setToast(!r.ok ? (r.error ?? 'Não consegui mudar as atualizações da Steam.') : r.changed ? `${r.changed} jogos passam a atualizar sozinhos. A Steam já está a reabrir.` : 'Os jogos da Steam já estavam a atualizar sozinhos.');
+                setToast(!r.ok ? (r.error ?? 'Não consegui mudar as atualizações da Steam.') : r.changed ? `${r.changed} jogos vão atualizar já. A Steam está a reabrir.` : 'Não há atualizações da Steam por iniciar.');
               }}
             />
           ) : view === 'home' ? (

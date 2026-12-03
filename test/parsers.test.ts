@@ -70,13 +70,13 @@ describe('steam', () => {
 });
 
 describe('steam auto update', () => {
-  it('lets Steam download a paused / update-on-launch update', () => {
-    const acf = '"AppState"\n{\n\t"appid"\t\t"2483190"\n\t"StateFlags"\t\t"518"\n\t"ScheduledAutoUpdate"\t\t"1789877753"\n\t"AutoUpdateBehavior"\t\t"1"\n}';
-    const out = prepareAutoUpdate(acf)!;
+  it('makes Steam download a pending update right away', () => {
+    const acf = '"AppState"\n{\n\t"StateFlags"\t\t"518"\n\t"ScheduledAutoUpdate"\t\t"1796434931"\n\t"AutoUpdateBehavior"\t\t"0"\n}';
+    const out = prepareAutoUpdate(acf, 1796000000)!;
     expect(out).toContain('"StateFlags"\t\t"6"');
-    expect(out).toContain('"ScheduledAutoUpdate"\t\t"0"');
-    expect(out).toContain('"AutoUpdateBehavior"\t\t"0"');
-    expect(prepareAutoUpdate(out)).toBeNull();
+    expect(out).toContain('"ScheduledAutoUpdate"\t\t"1795999940"');
+    expect(out).toContain('"AutoUpdateBehavior"\t\t"2"');
+    expect(prepareAutoUpdate(out, 1796000000)).toBeNull();
     expect(prepareAutoUpdate('"AppState" { "StateFlags" "4" "AutoUpdateBehavior" "0" }')).toBeNull();
   });
 });

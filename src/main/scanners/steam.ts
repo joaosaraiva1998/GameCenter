@@ -57,7 +57,7 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
   if (size > 0) g.sizeBytes = size;
   if (g.installed) {
     g.update = steamUpdateInfo(st);
-    if (str(st, 'autoupdatebehavior') === '1' || (flags & 512) === 512) g.update.updateOnLaunch = true;
+    if ((flags & 2) === 2 && str(st, 'autoupdatebehavior') !== '2') g.update.updateOnLaunch = true;
     g.updateAction = { kind: 'url', url: 'steam://nav/downloads' };
     g.verifyAction = { kind: 'url', url: `steam://validate/${appId}` };
   }
@@ -65,22 +65,22 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
 }
 
 /**
- * Prepares an appmanifest so Steam downloads its pending update on its own:
- * AutoUpdateBehavior 0 (always keep updated), clears the UpdatePaused bit and
- * the update schedule. Null when nothing needs changing.
+ * Prepares an appmanifest so Steam downloads its pending update right away:
+ * AutoUpdateBehavior 2 (high priority: Steam updates immediately instead of
+ * picking a date), clears the UpdatePaused bit and moves the schedule to the
+ * past. Null when nothing needs changing.
  */
-export function prepareAutoUpdate(acf: string): string | null {
+export function prepareAutoUpdate(acf: string, nowSec = Math.floor(Date.now() / 1000)): string | null {
+  const flags = Number(acf.match(/"StateFlags"\s+"(\d+)"/i)?.[1] ?? 0);
+  if (!(flags & 2)) return null; // no pending update
   let out = acf;
   const set = (key: string, f: (v: string) => string) => {
     const re = new RegExp(`("${key}"\\s+")(\\d+)(")`, 'i');
     out = out.replace(re, (_m, a: string, v: string, b: string) => `${a}${f(v)}${b}`);
   };
-  set('AutoUpdateBehavior', () => '0');
-  const flags = Number(out.match(/"StateFlags"\s+"(\d+)"/i)?.[1] ?? 0);
-  if (flags & 2) {
-    set('StateFlags', (v) => String(Number(v) & ~512));
-    set('ScheduledAutoUpdate', () => '0');
-  }
+  set('AutoUpdateBehavior', () => '2');
+  set('StateFlags', (v) => String(Number(v) & ~512));
+  set('ScheduledAutoUpdate', (v) => (Number(v) > nowSec ? String(nowSec - 60) : v));
   return out === acf ? null : out;
 }
 

@@ -67,10 +67,10 @@ export function UpdatesView({ games, onOpen, onUpdate, onLaunch, onOpenSteamDown
         {pending.some((g) => g.platform === 'steam' && g.update?.updateOnLaunch) && (
           <button
             className="btn-update"
-            title="Muda os jogos da Steam de 'Atualizar ao iniciar' para 'Manter sempre atualizado'. A Steam fecha e volta a abrir."
+            title="Põe as atualizações pendentes da Steam em prioridade alta para começarem já. A Steam fecha e volta a abrir."
             onClick={onSteamKeepUpdated}
           >
-            <UpdateIcon width={16} /> Atualizar tudo automaticamente
+            <UpdateIcon width={16} /> Atualizar tudo agora
           </button>
         )}
         {pending.some((g) => g.platform === 'steam') && (
