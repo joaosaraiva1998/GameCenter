@@ -124,8 +124,33 @@ export async function detectSteamId(): Promise<string | undefined> {
   return mostRecentSteamId((await readText(path.join(root, 'config', 'loginusers.vdf'))) ?? '');
 }
 
+/** LastPlayed per app id from userdata/<account>/config/localconfig.vdf. */
+export function parseLastPlayed(localConfigVdf: string): Map<string, number> {
+  const root = parseVdf(localConfigVdf);
+  const apps = child(child(child(child(child(root, 'userlocalconfigstore'), 'software'), 'valve'), 'steam'), 'apps');
+  const out = new Map<string, number>();
+  for (const [id, v] of Object.entries(apps ?? {})) {
+    const t = Number(str(v as VdfNode, 'lastplayed'));
+    if (t > 0) out.set(id, t);
+  }
+  return out;
+}
+
+async function readLastPlayed(root: string, steamId?: string): Promise<Map<string, number>> {
+  const base = path.join(root, 'userdata');
+  const account = steamId ? String(BigInt(steamId) - 76561197960265728n) : undefined;
+  const dirs = account ? [account] : await listDir(base);
+  const merged = new Map<string, number>();
+  for (const d of dirs) {
+    const text = await readText(path.join(base, d, 'config', 'localconfig.vdf'));
+    if (!text) continue;
+    for (const [id, t] of parseLastPlayed(text)) merged.set(id, Math.max(t, merged.get(id) ?? 0));
+  }
+  return merged;
+}
+
 interface OwnedResponse {
-  response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] };
+  response?: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] };
 }
 
 async function fetchOwned(apiKey: string, steamId: string): Promise<OwnedResponse> {
@@ -177,10 +202,15 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
       for (const o of list) {
         const id = String(o.appid);
         const existing = games.get(id);
-        if (existing) existing.playtimeMinutes = o.playtime_forever;
+        const last = o.rtime_last_played ? new Date(o.rtime_last_played * 1000).toISOString() : undefined;
+        if (existing) {
+          existing.playtimeMinutes = o.playtime_forever;
+          existing.lastPlayed ??= last;
+        }
         else if (!NON_GAMES.has(id)) {
           const g = steamGame(id, o.name ?? `App ${id}`, false);
           g.playtimeMinutes = o.playtime_forever;
+          g.lastPlayed = last;
           games.set(id, g);
         }
       }
@@ -189,6 +219,15 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
     }
   } else {
     notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');
+  }
+
+  try {
+    for (const [id, t] of await readLastPlayed(root, steamId)) {
+      const g = games.get(id);
+      if (g) g.lastPlayed = new Date(t * 1000).toISOString();
+    }
+  } catch (e) {
+    console.error('[steam] localconfig.vdf', e);
   }
 
   // Prefer the artwork the Steam client already has on disk: it also exists for

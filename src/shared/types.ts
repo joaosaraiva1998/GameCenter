@@ -57,8 +57,12 @@ export interface Game {
   /** Wide artwork for the featured banner */
   heroUrl?: string;
   launch?: Action;
+  /** Tried when launch fails, e.g. the game's own exe when the launcher is broken */
+  launchFallback?: Action;
   install?: Action;
   update?: UpdateInfo;
+  /** ISO date the game was last played, when the platform tells us */
+  lastPlayed?: string;
   /** Opens the launcher where the pending update is downloaded */
   updateAction?: Action;
   /** Checks the game files for damage (Steam) */
@@ -91,6 +95,8 @@ export interface Settings {
   favorites: string[];
   hidden: string[];
   disabledPlatforms: PlatformId[];
+  /** Games started from Game Hub: game id → ISO date */
+  lastPlayed?: Record<string, string>;
 }
 
 export interface LibrarySnapshot {

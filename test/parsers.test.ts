@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
-import { libraryPaths, parseAppManifest, mostRecentSteamId } from '../src/main/scanners/steam';
-import { parseEpicManifest, parseCatCache } from '../src/main/scanners/epic';
+import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed } from '../src/main/scanners/steam';
+import { parseEpicManifest, parseCatCache, epicGameFromCatalog } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
 import { contentIds, isEaGame } from '../src/main/scanners/ea';
@@ -69,6 +69,18 @@ describe('steam', () => {
   });
 });
 
+describe('steam last played', () => {
+  it('reads LastPlayed from localconfig.vdf', () => {
+    const vdf = `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+      "1203220" { "LastPlayed" "1796338963" "Playtime" "120" }
+      "440" { "Playtime" "3" }
+    } } } } }`;
+    const m = parseLastPlayed(vdf);
+    expect(m.get('1203220')).toBe(1796338963);
+    expect(m.has('440')).toBe(false);
+  });
+});
+
 describe('registry', () => {
   const out = [
     'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher\\Installs',
@@ -110,6 +122,19 @@ describe('epic', () => {
       url: 'com.epicgames.launcher://apps/fn%3Aabc%3AFortnite?action=launch&silent=true'
     });
     expect(parseEpicManifest(JSON.stringify({ ...m, AppName: 'DLC1' }))).toBeNull();
+  });
+  it('falls back to the game exe when the launcher link is broken', () => {
+    const g = parseEpicManifest(JSON.stringify({
+      DisplayName: 'Cyberpunk 2077', AppName: 'Ginger', MainGameAppName: 'Ginger',
+      InstallLocation: 'C:\\Games\\Cyberpunk 2077', LaunchExecutable: 'REDprelauncher.exe'
+    }))!;
+    expect(g.launchFallback).toMatchObject({ kind: 'exe' });
+    expect((g.launchFallback as { path: string }).path).toContain('REDprelauncher.exe');
+  });
+  it('skips bonus content listed as a game', () => {
+    const base = { id: 'x', namespace: 'n', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'A' }] };
+    expect(epicGameFromCatalog({ ...base, title: 'Cyberpunk 2077 Bonus Content' })).toBeNull();
+    expect(epicGameFromCatalog({ ...base, title: 'Cyberpunk 2077' })).not.toBeNull();
   });
   it('decodes the catalog cache', () => {
     const items = [

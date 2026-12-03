@@ -24,30 +24,52 @@ const ALLOWED_PROTOCOLS = [
   'https:'
 ];
 
+const EPIC_LAUNCHER_EXES = ['Win64', 'Win32'].map((arch) =>
+  path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Epic Games', 'Launcher', 'Portal', 'Binaries', arch, 'EpicGamesLauncher.exe')
+).concat(['Win64', 'Win32'].map((arch) =>
+  path.join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Epic Games', 'Launcher', 'Portal', 'Binaries', arch, 'EpicGamesLauncher.exe')
+));
+
+function spawnDetached(file: string, args: string[], cwd?: string): Promise<void> {
+  const child = spawn(file, args, { cwd: cwd ?? path.dirname(file), detached: true, stdio: 'ignore', windowsHide: false });
+  return new Promise<void>((resolve, reject) => {
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+    child.once('error', reject);
+  });
+}
+
+async function openUrl(url: string): Promise<void> {
+  try {
+    await shell.openExternal(url);
+  } catch (e) {
+    // A broken Epic install can leave the link pointing at a missing exe; call the launcher directly.
+    if (url.startsWith('com.epicgames.launcher:')) {
+      const exe = EPIC_LAUNCHER_EXES.find((p) => existsSync(p));
+      if (exe) return spawnDetached(exe, [url]);
+      throw new Error('O launcher da Epic não está a responder. Repara-o em Definições do Windows › Aplicações › Epic Games Launcher › Modificar.');
+    }
+    throw e;
+  }
+}
+
 async function runAction(a: Action): Promise<{ ok: boolean; error?: string }> {
   try {
     if (a.kind === 'url') {
       const proto = new URL(a.url).protocol;
       if (!ALLOWED_PROTOCOLS.includes(proto)) throw new Error(`Protocolo não permitido: ${proto}`);
-      await shell.openExternal(a.url);
+      await openUrl(a.url);
     } else if (a.kind === 'folder') {
       const err = await shell.openPath(a.path);
       if (err) throw new Error(err);
     } else {
-      const child = spawn(a.path, a.args ?? [], {
-        cwd: a.cwd ?? path.dirname(a.path),
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: false
-      });
-      await new Promise<void>((resolve, reject) => {
-        child.once('spawn', resolve);
-        child.once('error', reject);
-      });
-      child.unref();
+      await spawnDetached(a.path, a.args ?? [], a.cwd);
     }
     return { ok: true };
   } catch (e) {
+    console.error('[action]', a, e);
     return { ok: false, error: (e as Error).message };
   }
 }

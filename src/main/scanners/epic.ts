@@ -64,6 +64,10 @@ export function parseEpicManifest(json: string): Game | null {
     // The Epic launcher applies pending updates when the game is opened from it
     updateAction: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'launch') },
     launch: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'launch') },
+    launchFallback:
+      m.InstallLocation && m.LaunchExecutable
+        ? { kind: 'exe', path: path.join(m.InstallLocation, m.LaunchExecutable), cwd: m.InstallLocation }
+        : undefined,
     install: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'install') }
   };
 }
@@ -81,8 +85,11 @@ export function parseCatCache(raw: string): Game[] {
 }
 
 /** A base game from a catalog item; null for DLC, add-ons and non-games. */
+const EXTRAS = /\b(bonus content|soundtrack|ost|artbook|art book|wallpapers?|dlc|season pass|expansion pass|upgrade)\b/i;
+
 export function epicGameFromCatalog(it: CatalogItem): Game | null {
   if (it.mainGameItem) return null; // DLC / add-on
+  if (EXTRAS.test(it.title)) return null; // extras that Epic files as games
   const cats = (it.categories ?? []).map((c) => c.path);
   if (cats.length && (!cats.includes('games') || cats.includes('addons') || cats.includes('digitalextras'))) return null;
   const appId = it.releaseInfo?.find((r) => r.appId && (!r.platform || r.platform.includes('Windows')))?.appId;

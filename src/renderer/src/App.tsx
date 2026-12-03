@@ -3,16 +3,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Game, LibrarySnapshot, PLATFORM_LABELS, PlatformId, Settings } from '../../shared/types';
 import { SettingsDialog } from './SettingsDialog';
 import { AccountsDialog } from './AccountsDialog';
-import { GameTile, RunKind } from './GameTile';
+import { Cover, GameTile, RunKind } from './GameTile';
 import { Hero } from './Hero';
 import { GameDetails, DetailAction } from './GameDetails';
 import { UpdatesView } from './UpdatesView';
 import { hasPendingUpdate } from './updates';
 import { FilterPanel } from './FilterPanel';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
-import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon, MenuIcon } from './icons';
+import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
+import { LogoMark, LogoWordmark } from './Logo';
 
 type View = 'home' | 'library' | 'updates';
+
+function timeAgo(t: number): string {
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 60) return min <= 1 ? 'agora mesmo' : `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  if (d < 30) return d === 1 ? 'ontem' : `há ${d} dias`;
+  return new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+}
 const FILTERS_KEY = 'gc.filters';
 
 function loadFilters(): Filters {
@@ -127,7 +138,11 @@ export function App() {
             ? g.verifyAction
             : g[which];
     if (!action) return setToast('Esta ação não está disponível para este jogo.');
-    const r = await window.gameCenter.run(action);
+    let r = await window.gameCenter.run(action);
+    if (!r.ok && which === 'launch' && g.launchFallback) r = await window.gameCenter.run(g.launchFallback);
+    if (r.ok && which === 'launch' && settings) {
+      updateSettings({ ...settings, lastPlayed: { ...(settings.lastPlayed ?? {}), [g.id]: new Date().toISOString() } });
+    }
     setToast(
       r.ok
         ? `${
@@ -152,6 +167,15 @@ export function App() {
   );
   const details = detailsId ? allGames.find((g) => g.id === detailsId) : undefined;
   const pendingUpdates = visibleGames.filter(hasPendingUpdate);
+  const playedAt = (g: Game) => {
+    const a = g.lastPlayed ? Date.parse(g.lastPlayed) : 0;
+    const b = settings?.lastPlayed?.[g.id] ? Date.parse(settings.lastPlayed[g.id]) : 0;
+    return Math.max(a, b);
+  };
+  const recent = visibleGames
+    .filter((g) => g.installed && playedAt(g) > 0)
+    .sort((a, b) => playedAt(b) - playedAt(a))
+    .slice(0, 6);
 
   const openLibrary = (patch: Partial<Filters> = {}) => {
     setFilters((f) => ({ ...f, ...patch }));
@@ -172,12 +196,9 @@ export function App() {
   return (
     <div className="shell">
       <nav className={`rail ${railOpen ? 'open' : ''}`}>
-        <div className="rail-top">
-          <div className="rail-logo" title="Game Hub">GH</div>
-          <span className="rail-name">Game Hub</span>
-        </div>
-        <button className="rail-toggle" onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral'}>
-          <MenuIcon /> <span>{railOpen ? 'Encolher' : 'Expandir'}</span>
+        <button className="rail-top" onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral'}>
+          <LogoMark />
+          <LogoWordmark />
         </button>
         <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Início">
           <HomeIcon /> <span>Início</span>
@@ -191,6 +212,20 @@ export function App() {
           {pendingUpdates.length > 0 && <b className="rail-badge">{pendingUpdates.length}</b>}
           {pendingUpdates.length > 0 && <em className="rail-count">{pendingUpdates.length}</em>}
         </button>
+        {recent.length > 0 && (
+          <div className="rail-recent">
+            <div className="rail-section">Jogados recentemente</div>
+            {recent.map((g) => (
+              <button key={g.id} className="recent-item" title={`${g.title} · duplo clique para jogar`} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
+                <Cover game={g} className="recent-cover" />
+                <span className="recent-text">
+                  <span className="recent-title">{g.title}</span>
+                  <span className="recent-when">{timeAgo(playedAt(g))}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="rail-spacer" />
         <button onClick={rescan} disabled={scanning} title="Atualizar biblioteca" className={scanning ? 'spinning' : ''}>
           <RefreshIcon /> <span>{scanning ? 'A atualizar…' : 'Atualizar'}</span>
@@ -203,7 +238,7 @@ export function App() {
         </button>
       </nav>
 
-      <div className="main">
+      <div className={`main ${view === 'home' && featured ? 'over-hero' : ''}`}>
         <header className="topbar">
           <div className="search">
             <SearchIcon width={18} />
