@@ -92,6 +92,9 @@ function createWindow(): void {
     backgroundColor: '#0f1117',
     title: 'Game Hub',
     autoHideMenuBar: true,
+    // No Windows title bar: the min/max/close buttons sit transparent over the app.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#00000000', symbolColor: '#c9ccd3', height: 40 },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,

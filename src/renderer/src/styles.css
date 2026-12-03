@@ -346,3 +346,8 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .rail { overflow-y: auto; }
 
 .filter-row .btn-ghost { font-size: 13px; padding: 7px 14px; }
+
+/* Window drag areas (the app has no Windows title bar) */
+.topbar, .rail { -webkit-app-region: drag; }
+.topbar input, .topbar button, .topbar a, .topbar select, .rail button, .rail a, .rail input, .rail-recent { -webkit-app-region: no-drag; }
+.topbar { padding-right: 150px; }
