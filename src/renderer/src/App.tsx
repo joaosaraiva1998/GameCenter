@@ -11,7 +11,7 @@ import { hasPendingUpdate } from './updates';
 import { FilterPanel } from './FilterPanel';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
 import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
-import { LogoMark, LogoWordmark } from './Logo';
+import { LogoWordmark } from './Logo';
 
 type View = 'home' | 'library' | 'updates';
 
@@ -203,7 +203,6 @@ export function App() {
     <div className="shell">
       <nav className={`rail ${railOpen ? 'open' : ''}`}>
         <button className="rail-top" onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral'}>
-          <LogoMark />
           <LogoWordmark />
         </button>
         <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Início">

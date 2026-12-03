@@ -46,11 +46,13 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .rail .rail-top:hover { background: none; }
 .rail-top svg { flex: none; filter: drop-shadow(0 0 10px var(--accent-glow)); transition: transform .15s; }
 .rail-top:hover svg { transform: scale(1.06); }
-.wordmark { display: flex; flex-direction: column; line-height: .95; font-weight: 700; font-size: 17px; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+.wordmark { display: flex; flex-direction: column; line-height: .95; font-weight: 700; font-size: 17px; white-space: nowrap; padding-left: 8px; }
 .wordmark { color: #0b0c0e; -webkit-text-stroke: .6px #4dff85; text-shadow: 0 0 4px #2ee06acc, 0 0 12px #2ee06a88, 0 3px 4px #000; }
 .wordmark b { font-size: 24px; font-weight: 800; color: #0b0c0e; }
 .wordmark .indent { padding-left: 14px; }
-.rail.open .wordmark { opacity: 1; }
+.wordmark i { font-style: normal; opacity: 0; transition: opacity .15s; }
+.rail.open .wordmark i { opacity: 1; }
+.rail-top:hover .wordmark { filter: brightness(1.25); }
 .rail-count { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); opacity: 0; }
 .rail.open .rail-count { opacity: 1; }
 .rail.open .rail-badge { display: none; }
@@ -351,3 +353,4 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .topbar, .rail { -webkit-app-region: drag; }
 .topbar input, .topbar button, .topbar a, .topbar select, .rail button, .rail a, .rail input, .rail-recent { -webkit-app-region: no-drag; }
 .topbar { padding-right: 150px; }
+.rail .rail-top .wordmark, .rail .rail-top .wordmark > span { opacity: 1; }
