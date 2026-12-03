@@ -1,0 +1,92 @@
+import { Game } from '../../shared/types';
+import { gogFromProducts, GogProduct } from '../scanners/gog';
+import { openLoginWindow } from './loginWindow';
+import { getToken, setToken, Token } from './store';
+
+// Public client credentials of GOG Galaxy, the same ones used by open-source
+// launchers such as Heroic (gogdl) and lgogdownloader.
+const CLIENT_ID = '46899977096215655';
+const CLIENT_SECRET = '9d85c43b1482497dbbce61f6e4aa173a433796eeae2ca8c5f6129f2dc4de46d9';
+const REDIRECT_URI = 'https://embed.gog.com/on_login_success?origin=client';
+const LOGIN_URL =
+  `https://auth.gog.com/auth?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
+  '&response_type=code&layout=galaxy';
+
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user_id: string;
+  error_description?: string;
+}
+
+async function requestToken(params: Record<string, string>, displayName?: string): Promise<Token> {
+  const url = 'https://auth.gog.com/token?' + new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params });
+  const res = await fetch(url);
+  const j = (await res.json()) as TokenResponse;
+  if (!res.ok || !j.access_token) throw new Error(j.error_description ?? `GOG respondeu ${res.status}`);
+  let name = displayName;
+  if (!name) {
+    try {
+      const u = await fetch('https://embed.gog.com/userData.json', { headers: { Authorization: `Bearer ${j.access_token}` } });
+      name = ((await u.json()) as { username?: string }).username;
+    } catch {
+      /* name is cosmetic */
+    }
+  }
+  return {
+    accessToken: j.access_token,
+    refreshToken: j.refresh_token,
+    expiresAt: Date.now() + j.expires_in * 1000,
+    accountId: j.user_id,
+    displayName: name ?? 'GOG'
+  };
+}
+
+export async function loginGog(): Promise<Token> {
+  const code = await openLoginWindow({
+    url: LOGIN_URL,
+    partition: 'persist:gog-login',
+    title: 'Entrar no GOG',
+    capture: (url) => {
+      if (!url.startsWith('https://embed.gog.com/on_login_success')) return undefined;
+      return new URL(url).searchParams.get('code') ?? undefined;
+    }
+  });
+  const t = await requestToken({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+  await setToken('gog', t);
+  return t;
+}
+
+async function validToken(): Promise<Token | undefined> {
+  const t = await getToken('gog');
+  if (!t) return undefined;
+  if (t.expiresAt - Date.now() > 60_000) return t;
+  const fresh = await requestToken({ grant_type: 'refresh_token', refresh_token: t.refreshToken }, t.displayName);
+  await setToken('gog', fresh);
+  return fresh;
+}
+
+/** Owned games from the user's GOG account, or undefined if not connected. */
+export async function fetchGogLibrary(): Promise<Game[] | undefined> {
+  const t = await validToken();
+  if (!t) return undefined;
+  const res = await fetch('https://embed.gog.com/user/data/games', { headers: { Authorization: `Bearer ${t.accessToken}` } });
+  if (res.status === 401) throw new Error('A sessão do GOG expirou. Volta a ligar a conta em Contas.');
+  if (!res.ok) throw new Error(`GOG respondeu ${res.status}`);
+  const ids = ((await res.json()) as { owned?: number[] }).owned ?? [];
+
+  const products: GogProduct[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const r = await fetch(`https://api.gog.com/products?ids=${ids.slice(i, i + 50).join(',')}`);
+    if (r.ok) products.push(...((await r.json()) as GogProduct[]));
+  }
+  return gogFromProducts(products);
+}
+
+export async function gogAccount(): Promise<{ displayName: string } | undefined> {
+  const t = await getToken('gog');
+  return t && { displayName: t.displayName };
+}
+
+export const logoutGog = () => setToken('gog', undefined);

@@ -67,21 +67,6 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           ))}
         </div>
 
-        <h3>Steam: biblioteca completa</h3>
-        <p className="muted small">
-          Para ver os jogos que tens mas não instalaste, cria uma chave grátis em{' '}
-          <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a>{' '}
-          e garante que os “detalhes do jogo” do teu perfil são públicos. O SteamID é detetado automaticamente.
-        </p>
-        <label className="field">
-          Steam Web API key
-          <input type="password" value={s.steamApiKey ?? ''} onChange={(e) => setS({ ...s, steamApiKey: e.target.value })} />
-        </label>
-        <label className="field">
-          SteamID64 (opcional)
-          <input value={s.steamId ?? ''} placeholder="Automático" onChange={(e) => setS({ ...s, steamId: e.target.value })} />
-        </label>
-
         <h3>Adicionar jogo à mão</h3>
         <div className="manual-form">
           <input placeholder="Nome" value={title} onChange={(e) => setTitle(e.target.value)} />

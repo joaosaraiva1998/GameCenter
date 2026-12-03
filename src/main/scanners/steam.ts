@@ -58,7 +58,11 @@ export function mostRecentSteamId(loginUsersVdf: string): string | undefined {
   const users = child(parseVdf(loginUsersVdf), 'users');
   if (!users) return undefined;
   const ids = Object.keys(users);
-  return ids.find((id) => str(users[id] as VdfNode, 'mostrecent') === '1') ?? ids[0];
+  const recent = ids.find((id) => str(users[id] as VdfNode, 'mostrecent') === '1');
+  if (recent) return recent;
+  // Otherwise the account that signed in last
+  const ts = (id: string) => Number(str(users[id] as VdfNode, 'timestamp') ?? 0);
+  return [...ids].sort((a, b) => ts(b) - ts(a))[0];
 }
 
 async function findSteamRoot(): Promise<string | undefined> {
@@ -69,6 +73,13 @@ async function findSteamRoot(): Promise<string | undefined> {
   ];
   for (const c of candidates) if (c && (await exists(c))) return path.normalize(c);
   return undefined;
+}
+
+/** SteamID64 of the account last signed in to the Steam client on this PC. */
+export async function detectSteamId(): Promise<string | undefined> {
+  const root = await findSteamRoot();
+  if (!root) return undefined;
+  return mostRecentSteamId((await readText(path.join(root, 'config', 'loginusers.vdf'))) ?? '');
 }
 
 interface OwnedResponse {
@@ -135,7 +146,7 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
       notes.push(`Não consegui obter a biblioteca completa: ${(e as Error).message}`);
     }
   } else {
-    notes.push('Mostro só os instalados. Adiciona a tua Steam Web API key nas Definições para ver os jogos por instalar.');
+    notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');
   }
 
   return { platform: 'steam', ok: true, notes, games: [...games.values()] };

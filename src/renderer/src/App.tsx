@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Game, LibrarySnapshot, PLATFORM_LABELS, PlatformId, Settings } from '../../shared/types';
 import { SettingsDialog } from './SettingsDialog';
 import { GameCard } from './GameCard';
+import { AccountsDialog } from './AccountsDialog';
 
 type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites';
 type SortKey = 'title' | 'platform' | 'playtime';
@@ -17,6 +18,7 @@ export function App() {
   const [sort, setSort] = useState<SortKey>('title');
   const [query, setQuery] = useState('');
   const [showSettings, setShowSettings] = useState(false);
+  const [showAccounts, setShowAccounts] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -124,6 +126,7 @@ export function App() {
           <button className="ghost" onClick={() => setShowHidden((v) => !v)}>
             {showHidden ? 'Voltar à biblioteca' : `Jogos ocultos (${hidden.size})`}
           </button>
+          <button className="ghost" onClick={() => setShowAccounts(true)}>Contas</button>
           <button className="ghost" onClick={() => setShowSettings(true)}>Definições</button>
         </div>
       </aside>
@@ -204,6 +207,16 @@ export function App() {
           onSave={async (s) => {
             await updateSettings(s);
             setShowSettings(false);
+            rescan();
+          }}
+        />
+      )}
+      {showAccounts && settings && (
+        <AccountsDialog
+          settings={settings}
+          onClose={() => setShowAccounts(false)}
+          onChanged={async (next) => {
+            if (next) await updateSettings(next);
             rescan();
           }}
         />

@@ -100,3 +100,11 @@ main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px #0008; z-index: 20; }
+
+.account { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--panel-2); }
+.account .dot { margin-top: 7px; }
+.account.disabled { opacity: .6; }
+.account-name { font-weight: 600; }
+.steam-fields { margin-top: 10px; }
+.error { background: #3a1d24; border: 1px solid #6b2a36; color: #ffb3c0; padding: 8px 12px; border-radius: 8px; margin: 10px 0; font-size: 13px; }
+code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }

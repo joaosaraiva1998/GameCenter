@@ -125,3 +125,30 @@ export async function scanGog(): Promise<ScanResult> {
   }
   return { platform: 'gog', ok: true, notes, games: [...games.values()] };
 }
+
+export interface GogProduct {
+  id: number;
+  title: string;
+  game_type?: string;
+  images?: { logo2x?: string; logo?: string; background?: string };
+}
+
+/** Owned games from api.gog.com/products, skipping DLC and packs. */
+export function gogFromProducts(products: GogProduct[]): Game[] {
+  return products
+    .filter((p) => p && p.title && (!p.game_type || p.game_type === 'game'))
+    .map((p) => {
+      const id = String(p.id);
+      const img = p.images?.logo2x ?? p.images?.logo;
+      return {
+        id: `gog:${id}`,
+        platform: 'gog' as const,
+        platformGameId: id,
+        title: p.title,
+        installed: false,
+        coverUrl: img ? (img.startsWith('//') ? `https:${img}` : img) : undefined,
+        install: gogInstall(id),
+        launch: gogInstall(id)
+      };
+    });
+}
