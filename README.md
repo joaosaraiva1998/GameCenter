@@ -41,7 +41,7 @@ npm test           # testes dos leitores de cada plataforma
 npm run dist:win   # cria o instalador e a versão portátil em dist/
 ```
 
-Os dados da app (definições e cache) ficam em `%APPDATA%\Game Hub`.
+Os dados da app (definições, cache e contas) ficam em `%APPDATA%\Game Hub`, ou em `%APPDATA%\Game Center` se já usavas a app com o nome antigo.
 
 ## Estrutura
 
