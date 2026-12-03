@@ -26,8 +26,8 @@ describe('store matching', () => {
   it('retries failed lookups after a week', () => {
     const now = Date.now();
     expect(needsLookup(game(), undefined, now)).toBe(true);
-    expect(needsLookup(game(), { fetchedAt: now - 3600_000, ok: false }, now)).toBe(false);
-    expect(needsLookup(game(), { fetchedAt: now - 8 * 24 * 3600_000, ok: false }, now)).toBe(true);
+    expect(needsLookup(game(), { fetchedAt: now - 3600_000, ok: false, error: 'x' }, now)).toBe(false);
+    expect(needsLookup(game(), { fetchedAt: now - 8 * 24 * 3600_000, ok: false, error: 'x' }, now)).toBe(true);
   });
 });
 
@@ -79,5 +79,10 @@ describe('store search term', () => {
   });
   it('matches the short name when the full one is not in the store', () => {
     expect(bestMatch('Firestone – Idle Clicker Online RPG', [{ id: 9, name: 'Firestone: Online Idle RPG' }, { id: 10, name: 'Firestone' }])).toBe(10);
+  });
+});
+describe('old failures', () => {
+  it('are retried right away', () => {
+    expect(needsLookup({ id: 'e', platform: 'epic', platformGameId: 'e', title: 'E', installed: false }, { fetchedAt: Date.now(), ok: false })).toBe(true);
   });
 });
