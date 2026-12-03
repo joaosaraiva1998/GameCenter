@@ -20,7 +20,8 @@ foreach ($p in Get-AppxPackage) {
   if (-not $name -or $name -like 'ms-resource*') { $name = $m.Package.Properties.DisplayName }
   $out += [pscustomobject]@{ name=$name; pfn=$p.PackageFamilyName; appId=$appId; loc=$loc; logo=$x.Game.ShellVisuals.Square150x150Logo }
 }
-ConvertTo-Json -InputObject @($out) -Compress
+$hasApp = [bool](Get-AppxPackage -Name 'Microsoft.GamingApp')
+ConvertTo-Json -InputObject @{ hasApp = $hasApp; games = @($out) } -Compress -Depth 4
 `;
 
 export interface XboxRow {
@@ -71,14 +72,15 @@ export async function scanXbox(): Promise<ScanResult> {
   if (process.platform !== 'win32') return { platform: 'xbox', ok: true, notFound: true, games: [] };
   try {
     const out = (await powershell(SCRIPT, 120000)).trim();
-    const rows: XboxRow[] = out ? JSON.parse(out) : [];
+    const parsed: { hasApp?: boolean; games?: XboxRow[] } = out ? JSON.parse(out) : {};
+    const rows = parsed.games ?? [];
     const games = await Promise.all(
       rows.filter((r) => r && r.pfn).map(async (r) => ({ ...xboxGame(r), coverUrl: await logoDataUrl(r.loc, r.logo) }))
     );
     return {
       platform: 'xbox',
       ok: true,
-      notFound: games.length === 0,
+      notFound: !parsed.hasApp && games.length === 0,
       notes: ['Só mostro os instalados. A Microsoft não expõe a biblioteca completa localmente.'],
       games
     };

@@ -30,6 +30,8 @@ Precisas do [Node.js](https://nodejs.org) 22 ou mais recente.
 
 ```powershell
 npm install
+# se o npm 11+ não descarregar o Electron (erro "Electron failed to install correctly"):
+node node_modules\electron\install.js
 npm run dev        # abre a app em modo de desenvolvimento
 npm test           # testes dos leitores de cada plataforma
 npm run dist:win   # cria o instalador e a versão portátil em dist/
