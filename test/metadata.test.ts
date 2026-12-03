@@ -65,3 +65,19 @@ describe('genre filter', () => {
     expect(genreCounts(games)[0]).toEqual(['Ação', 1]);
   });
 });
+
+import { searchTerm } from '../src/main/metadata';
+describe('store search term', () => {
+  it('drops editions, test builds and taglines', () => {
+    expect(searchTerm('Mortal Shell Tech Beta')).toBe('Mortal Shell');
+    expect(searchTerm('Firestone – Idle Clicker Online RPG')).toBe('Firestone');
+    expect(searchTerm('Keylocker | Turn Based Cyberpunk Action')).toBe('Keylocker');
+    expect(searchTerm('Chivalry 2 - Public Testing')).toBe('Chivalry 2');
+    expect(searchTerm('Trine 4: Definitive Edition')).toBe('Trine 4');
+    expect(searchTerm('Styx: Shards of Darkness - Deluxe Edition')).toBe('Styx: Shards of Darkness');
+    expect(searchTerm('Rustler - Grand Theft Horse')).toBe('Rustler');
+  });
+  it('matches the short name when the full one is not in the store', () => {
+    expect(bestMatch('Firestone – Idle Clicker Online RPG', [{ id: 9, name: 'Firestone: Online Idle RPG' }, { id: 10, name: 'Firestone' }])).toBe(10);
+  });
+});

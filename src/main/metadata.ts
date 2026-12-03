@@ -13,6 +13,7 @@ export interface Meta {
   /** epoch ms; failed lookups are retried after a week */
   fetchedAt: number;
   ok: boolean;
+  error?: string;
 }
 
 export type MetaCache = Record<string, Meta>;
@@ -33,9 +34,25 @@ export function normalizeTitle(t: string): string {
     .trim();
 }
 
+/** Shorter query for the store search: drops editions, test builds and taglines after a dash or bar. */
+export function searchTerm(title: string): string {
+  return title
+    .replace(/[™®©]/g, '')
+    .split(/\s[–—|-]\s|\s\|/)[0]
+    .replace(/\b(tech beta|public test(ing)?|beta|demo|playtest)\b/gi, '')
+    .replace(/[:,]?\s*(game of the year|goty|definitive|deluxe|ultimate|complete|standard|enhanced|remastered|director'?s cut)( edition)?\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Picks the store search result that is really the same game. */
 export function bestMatch(title: string, items: { id: number; name: string }[]): number | undefined {
-  const want = normalizeTitle(title);
+  const full = normalizeTitle(title);
+  const short = normalizeTitle(searchTerm(title));
+  return matchOne(full, items) ?? (short !== full ? matchOne(short, items) : undefined);
+}
+
+function matchOne(want: string, items: { id: number; name: string }[]): number | undefined {
   if (!want) return undefined;
   const exact = items.find((i) => normalizeTitle(i.name) === want);
   if (exact) return exact.id;
@@ -53,6 +70,7 @@ export function bestMatch(title: string, items: { id: number; name: string }[]):
 export function needsLookup(g: Game, m: Meta | undefined, now = Date.now()): boolean {
   if (g.platform === 'manual' && !g.title) return false;
   if (!m) return true;
+  if (!m.ok && !m.error) return true; // failed before the search was improved
   return now - m.fetchedAt > (m.ok ? REFRESH_MS : RETRY_MS);
 }
 
@@ -73,7 +91,7 @@ async function getJson<T>(url: string): Promise<T | undefined> {
 
 async function searchStore(title: string): Promise<string | undefined> {
   const j = await getJson<{ items?: { id: number; name: string; type: string }[] }>(
-    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=portuguese&cc=PT`
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(searchTerm(title))}&l=portuguese&cc=PT`
   );
   const id = bestMatch(title, (j?.items ?? []).filter((i) => i.type === 'app'));
   return id ? String(id) : undefined;
@@ -112,11 +130,11 @@ export async function lookup(g: Game): Promise<Meta> {
   const now = Date.now();
   try {
     const appId = g.platform === 'steam' ? g.platformGameId : await searchStore(g.title);
-    if (!appId) return { fetchedAt: now, ok: false };
+    if (!appId) return { fetchedAt: now, ok: false, error: 'sem correspondência na loja Steam' };
     const [details, assets] = await Promise.all([appDetails(appId), storeAssets(appId).catch(() => ({}) as { cover?: string; hero?: string })]);
     return { steamAppId: appId, genres: details?.genres, header: details?.header, ...assets, fetchedAt: now, ok: !!details };
-  } catch {
-    return { fetchedAt: now, ok: false };
+  } catch (e) {
+    return { fetchedAt: now, ok: false, error: (e as Error).message };
   }
 }
 
