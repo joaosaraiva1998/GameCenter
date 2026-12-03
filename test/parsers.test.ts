@@ -64,6 +64,8 @@ describe('steam', () => {
   it('finds the most recent account', () => {
     const vdf = `"users" { "765611980000001" { "MostRecent" "0" } "765611980000002" { "MostRecent" "1" } }`;
     expect(mostRecentSteamId(vdf)).toBe('765611980000002');
+    const noFlag = `"users" { "765611980000001" { "Timestamp" "100" } "765611980000002" { "Timestamp" "900" } }`;
+    expect(mostRecentSteamId(noFlag)).toBe('765611980000002');
   });
 });
 

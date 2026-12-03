@@ -58,7 +58,11 @@ export function mostRecentSteamId(loginUsersVdf: string): string | undefined {
   const users = child(parseVdf(loginUsersVdf), 'users');
   if (!users) return undefined;
   const ids = Object.keys(users);
-  return ids.find((id) => str(users[id] as VdfNode, 'mostrecent') === '1') ?? ids[0];
+  const recent = ids.find((id) => str(users[id] as VdfNode, 'mostrecent') === '1');
+  if (recent) return recent;
+  // Otherwise the account that signed in last
+  const ts = (id: string) => Number(str(users[id] as VdfNode, 'timestamp') ?? 0);
+  return [...ids].sort((a, b) => ts(b) - ts(a))[0];
 }
 
 async function findSteamRoot(): Promise<string | undefined> {
