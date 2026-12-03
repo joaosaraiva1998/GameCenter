@@ -9,6 +9,7 @@ export function mergeOnline(local: ScanResult, online: Game[]): ScanResult {
     const have = byId.get(g.id);
     if (have) {
       if (!have.coverUrl) have.coverUrl = g.coverUrl;
+      if (!have.heroUrl) have.heroUrl = g.heroUrl;
       continue;
     }
     // Without GOG Galaxy the goggalaxy:// links do nothing; send the user to their web library instead.

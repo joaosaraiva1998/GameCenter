@@ -89,6 +89,7 @@ export function epicGameFromCatalog(it: CatalogItem): Game | null {
     title: it.title,
     installed: false,
     coverUrl: cover(it.keyImages),
+    heroUrl: it.keyImages?.find((i) => i.type === 'DieselGameBox' || i.type === 'OfferImageWide')?.url,
     launch: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'launch') },
     install: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'install') }
   };

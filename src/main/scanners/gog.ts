@@ -140,6 +140,7 @@ export function gogFromProducts(products: GogProduct[]): Game[] {
     .map((p) => {
       const id = String(p.id);
       const img = p.images?.logo2x ?? p.images?.logo;
+      const bg = p.images?.background;
       return {
         id: `gog:${id}`,
         platform: 'gog' as const,
@@ -147,6 +148,7 @@ export function gogFromProducts(products: GogProduct[]): Game[] {
         title: p.title,
         installed: false,
         coverUrl: img ? (img.startsWith('//') ? `https:${img}` : img) : undefined,
+        heroUrl: bg ? (bg.startsWith('//') ? `https:${bg}` : bg) : undefined,
         install: gogInstall(id),
         launch: gogInstall(id)
       };

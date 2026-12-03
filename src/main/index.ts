@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { accountsStatus, connect, disconnect, loginSteam } from './accounts';
@@ -48,6 +49,25 @@ async function runAction(a: Action): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
+/**
+ * The app used to be called "Game Center". Copy its settings, cache and
+ * connected accounts to the new data folder the first time Game Hub starts.
+ */
+function migrateFromGameCenter(): void {
+  const appData = app.getPath('appData');
+  const oldDir = path.join(appData, 'Game Center');
+  const newDir = app.getPath('userData');
+  if (oldDir === newDir || !existsSync(oldDir) || existsSync(path.join(newDir, 'settings.json'))) return;
+  mkdirSync(newDir, { recursive: true });
+  for (const f of ['settings.json', 'library.json', 'accounts.bin']) {
+    try {
+      if (existsSync(path.join(oldDir, f))) copyFileSync(path.join(oldDir, f), path.join(newDir, f));
+    } catch (e) {
+      console.error('[migrate]', f, e);
+    }
+  }
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1400,
@@ -55,7 +75,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#0f1117',
-    title: 'Game Center',
+    title: 'Game Hub',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -70,6 +90,8 @@ function createWindow(): void {
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
 }
+
+migrateFromGameCenter();
 
 app.whenReady().then(() => {
   ipcMain.handle('library:get', () => getCachedLibrary());

@@ -1,4 +1,4 @@
-# Game Center
+# Game Hub
 
 App de desktop para Windows que junta num só sítio os jogos de todas as tuas plataformas: os que tens instalados e os que tens mas ainda não instalaste. Cada jogo tem um botão **Jogar** ou **Instalar** que abre o launcher certo.
 
@@ -17,7 +17,7 @@ App de desktop para Windows que junta num só sítio os jogos de todas as tuas p
 
 ### Contas
 
-No menu **Contas** ligas a Steam (Web API key + "Entrar com Steam" para o SteamID), a Epic e o GOG. O login é feito na página oficial de cada plataforma, numa janela à parte; a app só guarda o token de acesso, encriptado com o DPAPI do Windows (`%APPDATA%\game-center\accounts.bin`). A Epic e o GOG usam as mesmas APIs que launchers open-source como o Legendary e o Heroic.
+No menu **Contas** ligas a Steam (Web API key + "Entrar com Steam" para o SteamID), a Epic e o GOG. O login é feito na página oficial de cada plataforma, numa janela à parte; a app só guarda o token de acesso, encriptado com o DPAPI do Windows (`%APPDATA%\Game Hub\accounts.bin`). A Epic e o GOG usam as mesmas APIs que launchers open-source como o Legendary e o Heroic.
 
 EA, Ubisoft, Battle.net e Xbox ainda não têm forma de ler a biblioteca completa, por isso aparecem só os instalados.
 
@@ -41,7 +41,7 @@ npm test           # testes dos leitores de cada plataforma
 npm run dist:win   # cria o instalador e a versão portátil em dist/
 ```
 
-Os dados da app (definições e cache) ficam em `%APPDATA%\game-center`.
+Os dados da app (definições e cache) ficam em `%APPDATA%\Game Hub`.
 
 ## Estrutura
 
