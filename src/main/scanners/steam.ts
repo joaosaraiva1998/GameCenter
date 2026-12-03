@@ -1,0 +1,142 @@
+import path from 'node:path';
+import { Game, ScanResult, Settings } from '../../shared/types';
+import { child, parseVdf, str, VdfNode } from '../util/vdf';
+import { listDir, readText, exists } from '../util/fs';
+import { readRegValue } from '../util/registry';
+
+/** Tools and runtimes that Steam installs but are not games. */
+const NON_GAMES = new Set(['228980', '1070560', '1391110', '1628350', '1493710', '250820', '1826330']);
+
+export function steamCover(appId: string): string {
+  return `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`;
+}
+
+export function steamGame(appId: string, title: string, installed: boolean): Game {
+  return {
+    id: `steam:${appId}`,
+    platform: 'steam',
+    platformGameId: appId,
+    title,
+    installed,
+    coverUrl: steamCover(appId),
+    launch: { kind: 'url', url: `steam://rungameid/${appId}` },
+    install: { kind: 'url', url: `steam://install/${appId}` }
+  };
+}
+
+export function libraryPaths(libraryFoldersVdf: string, steamRoot: string): string[] {
+  const root = parseVdf(libraryFoldersVdf);
+  const lf = child(root, 'libraryfolders') ?? root;
+  const out = new Set<string>([path.normalize(steamRoot)]);
+  for (const v of Object.values(lf)) {
+    if (typeof v === 'object') {
+      const p = str(v as VdfNode, 'path');
+      if (p) out.add(path.normalize(p));
+    } else if (/^[a-z]:\\/i.test(v)) {
+      out.add(path.normalize(v)); // very old format: "1" "D:\\SteamLibrary"
+    }
+  }
+  return [...out];
+}
+
+export function parseAppManifest(acf: string, libraryPath: string): Game | null {
+  const st = child(parseVdf(acf), 'appstate');
+  const appId = str(st, 'appid');
+  const name = str(st, 'name');
+  if (!appId || !name || NON_GAMES.has(appId)) return null;
+  const flags = Number(str(st, 'stateflags') ?? '4');
+  const g = steamGame(appId, name, (flags & 4) === 4);
+  const dir = str(st, 'installdir');
+  if (dir) g.installPath = path.join(libraryPath, 'steamapps', 'common', dir);
+  const size = Number(str(st, 'sizeondisk'));
+  if (size > 0) g.sizeBytes = size;
+  return g;
+}
+
+/** Returns the SteamID64 of the most recent logged-in account, if any. */
+export function mostRecentSteamId(loginUsersVdf: string): string | undefined {
+  const users = child(parseVdf(loginUsersVdf), 'users');
+  if (!users) return undefined;
+  const ids = Object.keys(users);
+  return ids.find((id) => str(users[id] as VdfNode, 'mostrecent') === '1') ?? ids[0];
+}
+
+async function findSteamRoot(): Promise<string | undefined> {
+  const candidates = [
+    await readRegValue('HKEY_CURRENT_USER\\Software\\Valve\\Steam', 'SteamPath'),
+    await readRegValue('HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'),
+    'C:\\Program Files (x86)\\Steam'
+  ];
+  for (const c of candidates) if (c && (await exists(c))) return path.normalize(c);
+  return undefined;
+}
+
+interface OwnedResponse {
+  response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] };
+}
+
+async function fetchOwned(apiKey: string, steamId: string): Promise<OwnedResponse> {
+  const url =
+    'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?' +
+    new URLSearchParams({
+      key: apiKey,
+      steamid: steamId,
+      include_appinfo: '1',
+      include_played_free_games: '1',
+      format: 'json'
+    });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Steam Web API respondeu ${res.status}`);
+  return (await res.json()) as OwnedResponse;
+}
+
+export async function scanSteam(settings: Settings): Promise<ScanResult> {
+  const root = await findSteamRoot();
+  if (!root) return { platform: 'steam', ok: true, notFound: true, games: [] };
+
+  const notes: string[] = [];
+  const games = new Map<string, Game>();
+
+  const lfText =
+    (await readText(path.join(root, 'steamapps', 'libraryfolders.vdf'))) ??
+    (await readText(path.join(root, 'config', 'libraryfolders.vdf'))) ??
+    '';
+  for (const lib of libraryPaths(lfText, root)) {
+    const dir = path.join(lib, 'steamapps');
+    for (const f of await listDir(dir)) {
+      if (!/^appmanifest_\d+\.acf$/i.test(f)) continue;
+      const text = await readText(path.join(dir, f));
+      const g = text ? parseAppManifest(text, lib) : null;
+      if (g) games.set(g.platformGameId, g);
+    }
+  }
+
+  const steamId =
+    settings.steamId?.trim() ||
+    mostRecentSteamId((await readText(path.join(root, 'config', 'loginusers.vdf'))) ?? '');
+
+  if (settings.steamApiKey && steamId) {
+    try {
+      const owned = await fetchOwned(settings.steamApiKey.trim(), steamId);
+      const list = owned.response?.games ?? [];
+      if (list.length === 0)
+        notes.push('A Steam não devolveu jogos. Confirma que os detalhes do jogo no teu perfil são públicos.');
+      for (const o of list) {
+        const id = String(o.appid);
+        const existing = games.get(id);
+        if (existing) existing.playtimeMinutes = o.playtime_forever;
+        else if (!NON_GAMES.has(id)) {
+          const g = steamGame(id, o.name ?? `App ${id}`, false);
+          g.playtimeMinutes = o.playtime_forever;
+          games.set(id, g);
+        }
+      }
+    } catch (e) {
+      notes.push(`Não consegui obter a biblioteca completa: ${(e as Error).message}`);
+    }
+  } else {
+    notes.push('Mostro só os instalados. Adiciona a tua Steam Web API key nas Definições para ver os jogos por instalar.');
+  }
+
+  return { platform: 'steam', ok: true, notes, games: [...games.values()] };
+}

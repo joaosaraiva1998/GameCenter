@@ -1,0 +1,83 @@
+export type PlatformId =
+  | 'steam'
+  | 'epic'
+  | 'gog'
+  | 'xbox'
+  | 'ea'
+  | 'ubisoft'
+  | 'battlenet'
+  | 'manual';
+
+export const PLATFORM_LABELS: Record<PlatformId, string> = {
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG',
+  xbox: 'Xbox / Microsoft Store',
+  ea: 'EA app',
+  ubisoft: 'Ubisoft Connect',
+  battlenet: 'Battle.net',
+  manual: 'Adicionados à mão'
+};
+
+/** How to start or install a game. */
+export type Action =
+  | { kind: 'url'; url: string }
+  | { kind: 'exe'; path: string; args?: string[]; cwd?: string }
+  | { kind: 'folder'; path: string };
+
+export interface Game {
+  /** Stable id: `${platform}:${platformId}` */
+  id: string;
+  platform: PlatformId;
+  platformGameId: string;
+  title: string;
+  installed: boolean;
+  installPath?: string;
+  sizeBytes?: number;
+  playtimeMinutes?: number;
+  coverUrl?: string;
+  launch?: Action;
+  install?: Action;
+}
+
+export interface ScanResult {
+  platform: PlatformId;
+  ok: boolean;
+  /** Launcher not found on this PC */
+  notFound?: boolean;
+  error?: string;
+  notes?: string[];
+  games: Game[];
+}
+
+export interface ManualGame {
+  id: string;
+  title: string;
+  exePath: string;
+  args?: string;
+  coverUrl?: string;
+}
+
+export interface Settings {
+  steamApiKey?: string;
+  /** SteamID64; auto-detected from loginusers.vdf when empty */
+  steamId?: string;
+  manualGames: ManualGame[];
+  favorites: string[];
+  hidden: string[];
+  disabledPlatforms: PlatformId[];
+}
+
+export interface LibrarySnapshot {
+  scannedAt: string | null;
+  results: ScanResult[];
+}
+
+export interface GameCenterApi {
+  getLibrary(): Promise<LibrarySnapshot>;
+  rescan(): Promise<LibrarySnapshot>;
+  getSettings(): Promise<Settings>;
+  saveSettings(s: Settings): Promise<Settings>;
+  run(action: Action): Promise<{ ok: boolean; error?: string }>;
+  pickExe(): Promise<string | null>;
+}

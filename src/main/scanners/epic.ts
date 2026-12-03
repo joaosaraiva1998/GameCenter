@@ -1,0 +1,127 @@
+import path from 'node:path';
+import { Game, ScanResult } from '../../shared/types';
+import { env, exists, listDir, readText } from '../util/fs';
+
+interface EpicManifest {
+  DisplayName?: string;
+  AppName?: string;
+  MainGameAppName?: string;
+  InstallLocation?: string;
+  LaunchExecutable?: string;
+  CatalogNamespace?: string;
+  CatalogItemId?: string;
+  InstallSize?: number;
+  bIsIncompleteInstall?: boolean;
+}
+
+interface CatalogItem {
+  id: string;
+  namespace: string;
+  title: string;
+  categories?: { path: string }[];
+  mainGameItem?: unknown;
+  keyImages?: { type: string; url: string }[];
+  releaseInfo?: { appId?: string; platform?: string[] }[];
+}
+
+function epicUrl(ns: string, item: string, app: string, action: 'launch' | 'install'): string {
+  return `com.epicgames.launcher://apps/${ns}%3A${item}%3A${app}?action=${action}&silent=true`;
+}
+
+function cover(images: CatalogItem['keyImages']): string | undefined {
+  if (!images) return undefined;
+  const pref = ['DieselGameBoxTall', 'OfferImageTall', 'DieselGameBox', 'Thumbnail'];
+  for (const t of pref) {
+    const img = images.find((i) => i.type === t);
+    if (img) return img.url;
+  }
+  return images[0]?.url;
+}
+
+export function parseEpicManifest(json: string): Game | null {
+  let m: EpicManifest;
+  try {
+    m = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!m.AppName || !m.DisplayName) return null;
+  if (m.MainGameAppName && m.MainGameAppName !== m.AppName) return null; // DLC
+  if (m.AppName.startsWith('UE_')) return null; // Unreal Engine installs
+  const ns = m.CatalogNamespace ?? '';
+  const item = m.CatalogItemId ?? '';
+  return {
+    id: `epic:${m.AppName}`,
+    platform: 'epic',
+    platformGameId: m.AppName,
+    title: m.DisplayName,
+    installed: !m.bIsIncompleteInstall,
+    installPath: m.InstallLocation,
+    sizeBytes: m.InstallSize,
+    launch: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'launch') },
+    install: { kind: 'url', url: epicUrl(ns, item, m.AppName, 'install') }
+  };
+}
+
+/** Decodes the launcher's catalog cache (base64-encoded JSON array). */
+export function parseCatCache(raw: string): Game[] {
+  let items: CatalogItem[];
+  try {
+    items = JSON.parse(Buffer.from(raw.trim(), 'base64').toString('utf8'));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(items)) return [];
+  const out: Game[] = [];
+  for (const it of items) {
+    if (it.mainGameItem) continue; // DLC / add-on
+    const cats = (it.categories ?? []).map((c) => c.path);
+    if (!cats.includes('games') || cats.includes('addons') || cats.includes('digitalextras')) continue;
+    const appId = it.releaseInfo?.find((r) => r.appId && (!r.platform || r.platform.includes('Windows')))?.appId;
+    if (!appId) continue;
+    out.push({
+      id: `epic:${appId}`,
+      platform: 'epic',
+      platformGameId: appId,
+      title: it.title,
+      installed: false,
+      coverUrl: cover(it.keyImages),
+      launch: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'launch') },
+      install: { kind: 'url', url: epicUrl(it.namespace, it.id, appId, 'install') }
+    });
+  }
+  return out;
+}
+
+export async function scanEpic(): Promise<ScanResult> {
+  const programData = env('ProgramData', 'C:\\ProgramData');
+  const manifestsDir = path.join(programData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+  const catCache = path.join(
+    env('LOCALAPPDATA', ''),
+    'EpicGamesLauncher',
+    'Saved',
+    'Data',
+    'Catalog',
+    'catcache.bin'
+  );
+  if (!(await exists(manifestsDir)) && !(await exists(catCache)))
+    return { platform: 'epic', ok: true, notFound: true, games: [] };
+
+  const games = new Map<string, Game>();
+  const catText = await readText(catCache);
+  if (catText) for (const g of parseCatCache(catText)) games.set(g.platformGameId, g);
+
+  for (const f of await listDir(manifestsDir)) {
+    if (!f.toLowerCase().endsWith('.item')) continue;
+    const text = await readText(path.join(manifestsDir, f));
+    const g = text ? parseEpicManifest(text) : null;
+    if (!g) continue;
+    const cached = games.get(g.platformGameId);
+    games.set(g.platformGameId, { ...g, coverUrl: cached?.coverUrl ?? g.coverUrl });
+  }
+
+  const notes = catText
+    ? ['Os jogos por instalar vêm da cache do launcher da Epic. Abre o launcher para a atualizar.']
+    : ['Mostro só os instalados. Abre o launcher da Epic uma vez para eu ver o resto da biblioteca.'];
+  return { platform: 'epic', ok: true, notes, games: [...games.values()] };
+}
