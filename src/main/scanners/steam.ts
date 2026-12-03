@@ -57,10 +57,22 @@ export function parseAppManifest(acf: string, libraryPath: string): Game | null 
   if (size > 0) g.sizeBytes = size;
   if (g.installed) {
     g.update = steamUpdateInfo(st);
+    if (str(st, 'autoupdatebehavior') === '1') g.update.updateOnLaunch = true;
     g.updateAction = { kind: 'url', url: 'steam://nav/downloads' };
     g.verifyAction = { kind: 'url', url: `steam://validate/${appId}` };
   }
   return g;
+}
+
+/**
+ * Rewrites AutoUpdateBehavior in an appmanifest (0 = always keep updated,
+ * 1 = only update on launch, 2 = high priority). Null when nothing changes.
+ */
+export function setAutoUpdateBehavior(acf: string, value: 0 | 1 | 2): string | null {
+  const re = /("AutoUpdateBehavior"\s+")(\d+)(")/i;
+  const m = acf.match(re);
+  if (!m || m[2] === String(value)) return null;
+  return acf.replace(re, `$1${value}$3`);
 }
 
 // EAppState bits from the Steam client
@@ -105,6 +117,19 @@ export function mostRecentSteamId(loginUsersVdf: string): string | undefined {
   // Otherwise the account that signed in last
   const ts = (id: string) => Number(str(users[id] as VdfNode, 'timestamp') ?? 0);
   return [...ids].sort((a, b) => ts(b) - ts(a))[0];
+}
+
+export async function steamManifestFiles(root: string): Promise<string[]> {
+  const lfText =
+    (await readText(path.join(root, 'steamapps', 'libraryfolders.vdf'))) ??
+    (await readText(path.join(root, 'config', 'libraryfolders.vdf'))) ??
+    '';
+  const out: string[] = [];
+  for (const lib of libraryPaths(lfText, root)) {
+    const dir = path.join(lib, 'steamapps');
+    for (const f of await listDir(dir)) if (/^appmanifest_\d+\.acf$/i.test(f)) out.push(path.join(dir, f));
+  }
+  return out;
 }
 
 export async function findSteamRoot(): Promise<string | undefined> {

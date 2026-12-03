@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
-import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed } from '../src/main/scanners/steam';
+import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed, setAutoUpdateBehavior } from '../src/main/scanners/steam';
 import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
@@ -66,6 +66,15 @@ describe('steam', () => {
     expect(mostRecentSteamId(vdf)).toBe('765611980000002');
     const noFlag = `"users" { "765611980000001" { "Timestamp" "100" } "765611980000002" { "Timestamp" "900" } }`;
     expect(mostRecentSteamId(noFlag)).toBe('765611980000002');
+  });
+});
+
+describe('steam auto update', () => {
+  it('switches update-on-launch to always keep updated', () => {
+    const acf = '"AppState"\n{\n\t"appid"\t\t"2483190"\n\t"AutoUpdateBehavior"\t\t"1"\n}';
+    expect(setAutoUpdateBehavior(acf, 0)).toContain('"AutoUpdateBehavior"\t\t"0"');
+    expect(setAutoUpdateBehavior(acf.replace('"1"\n}', '"0"\n}'), 0)).toBeNull();
+    expect(setAutoUpdateBehavior('"AppState" { }', 0)).toBeNull();
   });
 });
 

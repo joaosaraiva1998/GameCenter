@@ -16,7 +16,8 @@ const api: GameCenterApi = {
   accounts: () => ipcRenderer.invoke('accounts:status'),
   connectAccount: (id) => ipcRenderer.invoke('accounts:connect', id),
   disconnectAccount: (id) => ipcRenderer.invoke('accounts:disconnect', id),
-  steamSignIn: () => ipcRenderer.invoke('accounts:steam')
+  steamSignIn: () => ipcRenderer.invoke('accounts:steam'),
+  steamKeepUpdated: () => ipcRenderer.invoke('steam:keepUpdated')
 };
 
 contextBridge.exposeInMainWorld('gameCenter', api);

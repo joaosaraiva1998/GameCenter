@@ -9,9 +9,10 @@ interface Props {
   onUpdate(g: Game): void;
   onLaunch(g: Game): void;
   onOpenSteamDownloads(): void;
+  onSteamKeepUpdated(): void;
 }
 
-function UpdateRow({ g, onOpen, onUpdate, onLaunch }: { g: Game } & Omit<Props, 'games' | 'onOpenSteamDownloads'>) {
+function UpdateRow({ g, onOpen, onUpdate, onLaunch }: { g: Game } & Omit<Props, 'games' | 'onOpenSteamDownloads' | 'onSteamKeepUpdated'>) {
   const u = g.update;
   const pending = hasPendingUpdate(g);
   return (
@@ -46,7 +47,7 @@ function UpdateRow({ g, onOpen, onUpdate, onLaunch }: { g: Game } & Omit<Props, 
   );
 }
 
-export function UpdatesView({ games, onOpen, onUpdate, onLaunch, onOpenSteamDownloads }: Props) {
+export function UpdatesView({ games, onOpen, onUpdate, onLaunch, onOpenSteamDownloads, onSteamKeepUpdated }: Props) {
   const installed = games.filter((g) => g.installed);
   const pending = installed.filter(hasPendingUpdate);
   const unknown = installed.filter((g) => !g.update || g.update.status === 'unknown');
@@ -63,8 +64,17 @@ export function UpdatesView({ games, onOpen, onUpdate, onLaunch, onOpenSteamDown
           {pending.length ? `${pending.length} por atualizar${totalBytes ? ` · ${formatSize(totalBytes)}` : ''}` : 'Tudo atualizado'}
         </span>
         <div className="grow" />
+        {pending.some((g) => g.platform === 'steam' && g.update?.updateOnLaunch) && (
+          <button
+            className="btn-update"
+            title="Muda os jogos da Steam de 'Atualizar ao iniciar' para 'Manter sempre atualizado'. A Steam fecha e volta a abrir."
+            onClick={onSteamKeepUpdated}
+          >
+            <UpdateIcon width={16} /> Atualizar tudo automaticamente
+          </button>
+        )}
         {pending.some((g) => g.platform === 'steam') && (
-          <button className="btn-update" onClick={onOpenSteamDownloads}>
+          <button className="btn-ghost" onClick={onOpenSteamDownloads}>
             <UpdateIcon width={16} /> Abrir transferências da Steam
           </button>
         )}

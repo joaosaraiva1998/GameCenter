@@ -275,6 +275,12 @@ export function App() {
                 await window.gameCenter.run({ kind: 'url', url: 'steam://nav/downloads' });
                 setToast('A abrir as transferências da Steam…');
               }}
+              onSteamKeepUpdated={async () => {
+                if (!window.confirm('Os jogos da Steam em "Atualizar ao iniciar" passam a "Manter sempre atualizado", e a Steam começa logo a atualizá-los.\n\nA Steam vai fechar e voltar a abrir. Continuar?')) return;
+                setToast('A reiniciar a Steam para ativar as atualizações automáticas…');
+                const r = await window.gameCenter.steamKeepUpdated();
+                setToast(!r.ok ? (r.error ?? 'Não consegui mudar as atualizações da Steam.') : r.changed ? `${r.changed} jogos passam a atualizar sozinhos. A Steam já está a reabrir.` : 'Os jogos da Steam já estavam a atualizar sozinhos.');
+              }}
             />
           ) : view === 'home' ? (
             <>

@@ -1,4 +1,5 @@
 import { readRegTree } from './util/registry';
+import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
@@ -148,6 +149,11 @@ app.whenReady().then(() => {
     connect(id).then(() => ({ ok: true }), errorResult)
   );
   ipcMain.handle('accounts:disconnect', (_e, id: 'epic' | 'gog') => disconnect(id));
+  ipcMain.handle('steam:keepUpdated', async () => {
+    const r = await keepSteamGamesUpdated().catch((e) => ({ ok: false, changed: 0, error: (e as Error).message }));
+    if (r.ok && r.changed) setTimeout(() => void scanAll(), 15000);
+    return r;
+  });
   ipcMain.handle('accounts:steam', () => loginSteam().then((steamId) => ({ ok: true, steamId }), errorResult));
   createWindow();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
