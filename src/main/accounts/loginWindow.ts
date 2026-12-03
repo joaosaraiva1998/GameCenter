@@ -27,6 +27,7 @@ export function openLoginWindow(opts: {
     let done = false;
     const check = async (url: string) => {
       if (done) return;
+      console.log(`[login] ${opts.title} → ${url.split('?')[0]}`);
       try {
         const v = await opts.capture(url, win);
         if (v) {

@@ -44,3 +44,12 @@ describe('online libraries', () => {
     expect(epicGameFromCatalog({ ...base, mainGameItem: {} })).toBeNull();
   });
 });
+
+import { steamIdFromReturn } from '../src/main/accounts/steam';
+describe('steam openid', () => {
+  it('reads the SteamID from the return URL', () => {
+    const u = new URL('http://127.0.0.1:5000/steam?openid.claimed_id=' + encodeURIComponent('https://steamcommunity.com/openid/id/76561198000000001'));
+    expect(steamIdFromReturn(u)).toBe('76561198000000001');
+    expect(steamIdFromReturn(new URL('http://127.0.0.1/steam'))).toBeUndefined();
+  });
+});

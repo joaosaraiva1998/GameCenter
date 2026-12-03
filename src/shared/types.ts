@@ -76,6 +76,8 @@ export interface LibrarySnapshot {
 export interface AccountsStatus {
   epic?: { displayName: string };
   gog?: { displayName: string };
+  /** SteamID found in the local Steam client, if any */
+  steamDetectedId?: string;
 }
 
 export interface GameCenterApi {

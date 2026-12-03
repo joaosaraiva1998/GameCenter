@@ -71,6 +71,13 @@ async function findSteamRoot(): Promise<string | undefined> {
   return undefined;
 }
 
+/** SteamID64 of the account last signed in to the Steam client on this PC. */
+export async function detectSteamId(): Promise<string | undefined> {
+  const root = await findSteamRoot();
+  if (!root) return undefined;
+  return mostRecentSteamId((await readText(path.join(root, 'config', 'loginusers.vdf'))) ?? '');
+}
+
 interface OwnedResponse {
   response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] };
 }

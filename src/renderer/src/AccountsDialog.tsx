@@ -102,7 +102,7 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
           <div className="grow">
             <div className="account-name">Steam</div>
             <div className="muted small">
-              {settings.steamApiKey && (steamId || settings.steamId)
+              {settings.steamApiKey && (steamId || settings.steamId || status.steamDetectedId)
                 ? 'Ligado: mostro a biblioteca completa'
                 : 'Precisa de uma Web API key para mostrar os jogos por instalar'}
             </div>
@@ -110,9 +110,9 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
               <label className="field">
                 SteamID
                 <div className="row">
-                  <input className="grow" value={steamId} placeholder="Detetado automaticamente" onChange={(e) => setSteamId(e.target.value)} />
+                  <input className="grow" value={steamId} placeholder={status.steamDetectedId ? `${status.steamDetectedId} (detetado no teu PC)` : 'Detetado automaticamente'} onChange={(e) => setSteamId(e.target.value)} />
                   <button className="secondary" onClick={steamSignIn} disabled={busy !== null}>
-                    {busy === 'steam' ? 'A aguardar…' : 'Entrar com Steam'}
+                    {busy === 'steam' ? 'Continua no navegador…' : 'Entrar com Steam'}
                   </button>
                 </div>
               </label>
@@ -124,6 +124,7 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
                 <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
               </label>
               <div className="muted small">
+                {status.steamDetectedId && 'O SteamID já foi detetado no teu PC, só precisas da API key. '}
                 Em “Domínio” podes pôr <code>localhost</code>. Os detalhes de jogo do teu perfil Steam têm de estar públicos.
               </div>
             </div>

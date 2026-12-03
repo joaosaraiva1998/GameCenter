@@ -1,12 +1,13 @@
 import { AccountsStatus, ScanResult } from '../../shared/types';
 import { mergeOnline } from './merge';
+import { detectSteamId } from '../scanners/steam';
 import { epicAccount, fetchEpicLibrary, loginEpic, logoutEpic } from './epic';
 import { fetchGogLibrary, gogAccount, loginGog, logoutGog } from './gog';
 
 export { loginSteam } from './steam';
 
 export async function accountsStatus(): Promise<AccountsStatus> {
-  return { epic: await epicAccount(), gog: await gogAccount() };
+  return { epic: await epicAccount(), gog: await gogAccount(), steamDetectedId: await detectSteamId() };
 }
 
 export async function connect(id: 'epic' | 'gog'): Promise<void> {
