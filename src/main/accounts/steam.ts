@@ -5,9 +5,9 @@ import { AddressInfo } from 'node:net';
 const TIMEOUT_MS = 5 * 60_000;
 
 const PAGE = (msg: string) =>
-  `<!doctype html><meta charset="utf-8"><title>Game Center</title>` +
+  `<!doctype html><meta charset="utf-8"><title>Game Hub</title>` +
   `<body style="font-family:Segoe UI,sans-serif;background:#0f1117;color:#e8eaf1;display:grid;place-items:center;height:100vh;margin:0">` +
-  `<div style="text-align:center"><h2>${msg}</h2><p>Podes fechar esta janela e voltar ao Game Center.</p></div>`;
+  `<div style="text-align:center"><h2>${msg}</h2><p>Podes fechar esta janela e voltar ao Game Hub.</p></div>`;
 
 /** Reads the SteamID64 from an OpenID return URL. */
 export function steamIdFromReturn(url: URL): string | undefined {

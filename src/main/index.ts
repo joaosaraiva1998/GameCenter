@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { accountsStatus, connect, disconnect, loginSteam } from './accounts';
@@ -48,6 +49,16 @@ async function runAction(a: Action): Promise<{ ok: boolean; error?: string }> {
   }
 }
 
+/**
+ * The app used to be called "Game Center". Keep using that data folder when it
+ * exists: connected accounts are encrypted with a key stored in the folder's
+ * "Local State", so copying the files to a new folder would lose them.
+ */
+function keepGameCenterData(): void {
+  const legacy = path.join(app.getPath('appData'), 'Game Center');
+  if (existsSync(legacy)) app.setPath('userData', legacy);
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1400,
@@ -55,7 +66,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#0f1117',
-    title: 'Game Center',
+    title: 'Game Hub',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -70,6 +81,8 @@ function createWindow(): void {
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
 }
+
+keepGameCenterData();
 
 app.whenReady().then(() => {
   ipcMain.handle('library:get', () => getCachedLibrary());

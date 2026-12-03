@@ -18,11 +18,17 @@ type Store = Partial<Record<AccountId, Token>>;
 const file = () => path.join(app.getPath('userData'), 'accounts.bin');
 
 async function load(): Promise<Store> {
+  let buf: Buffer;
   try {
-    const buf = await fs.readFile(file());
+    buf = await fs.readFile(file());
+  } catch {
+    return {}; // no accounts yet
+  }
+  try {
     const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8');
     return JSON.parse(json);
-  } catch {
+  } catch (e) {
+    console.error('[accounts] não consegui desencriptar accounts.bin; volta a ligar as contas', e);
     return {};
   }
 }

@@ -36,6 +36,8 @@ export interface Game {
   sizeBytes?: number;
   playtimeMinutes?: number;
   coverUrl?: string;
+  /** Wide artwork for the featured banner */
+  heroUrl?: string;
   launch?: Action;
   install?: Action;
 }

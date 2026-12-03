@@ -1,5 +1,5 @@
 {
-  "name": "game-center",
+  "name": "game-hub",
   "version": "0.1.0",
   "description": "Biblioteca unificada de jogos para Windows",
   "main": "out/main/index.js",
@@ -30,10 +30,10 @@
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0"
   },
-  "productName": "Game Center",
+  "productName": "Game Hub",
   "build": {
-    "appId": "pt.joaosaraiva.gamecenter",
-    "productName": "Game Center",
+    "appId": "pt.joaosaraiva.gamehub",
+    "productName": "Game Hub",
     "directories": {
       "output": "dist"
     },

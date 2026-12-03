@@ -19,6 +19,7 @@ export function steamGame(appId: string, title: string, installed: boolean): Gam
     title,
     installed,
     coverUrl: steamCover(appId),
+    heroUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_hero.jpg`,
     launch: { kind: 'url', url: `steam://rungameid/${appId}` },
     install: { kind: 'url', url: `steam://install/${appId}` }
   };

@@ -1,25 +1,55 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Game, LibrarySnapshot, PLATFORM_LABELS, PlatformId, Settings } from '../../shared/types';
 import { SettingsDialog } from './SettingsDialog';
-import { GameCard } from './GameCard';
 import { AccountsDialog } from './AccountsDialog';
+import { GameTile, RunKind } from './GameTile';
+import { Hero } from './Hero';
+import { FilterPanel } from './FilterPanel';
+import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, pickFeatured } from './filters';
+import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon } from './icons';
 
-type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites';
-type SortKey = 'title' | 'platform' | 'playtime';
+type View = 'home' | 'library';
+const FILTERS_KEY = 'gc.filters';
 
-const PLATFORM_ORDER: PlatformId[] = ['steam', 'epic', 'gog', 'xbox', 'ea', 'ubisoft', 'battlenet', 'manual'];
+function loadFilters(): Filters {
+  try {
+    return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}'), query: '' };
+  } catch {
+    return DEFAULT_FILTERS;
+  }
+}
+
+function Row({ title, games, onMore, render }: { title: string; games: Game[]; onMore?: () => void; render: (g: Game) => ReactElement }) {
+  const ref = useRef<HTMLDivElement>(null);
+  if (!games.length) return null;
+  const scroll = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  return (
+    <section className="row-section">
+      <div className="row-head">
+        <h2>{title}</h2>
+        <span className="muted small">{games.length}</span>
+        {onMore && <button className="link" onClick={onMore}>Ver todos</button>}
+        <div className="row-nav">
+          <button className="icon-btn" onClick={() => scroll(-1)} aria-label="Anterior">‹</button>
+          <button className="icon-btn" onClick={() => scroll(1)} aria-label="Seguinte">›</button>
+        </div>
+      </div>
+      <div className="row-scroll" ref={ref}>
+        {games.slice(0, 30).map(render)}
+      </div>
+    </section>
+  );
+}
 
 export function App() {
   const [lib, setLib] = useState<LibrarySnapshot>({ scannedAt: null, results: [] });
   const [settings, setSettings] = useState<Settings | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [platform, setPlatform] = useState<PlatformId | 'all'>('all');
-  const [status, setStatus] = useState<StatusFilter>('all');
-  const [sort, setSort] = useState<SortKey>('title');
-  const [query, setQuery] = useState('');
-  const [showSettings, setShowSettings] = useState(false);
-  const [showAccounts, setShowAccounts] = useState(false);
-  const [showHidden, setShowHidden] = useState(false);
+  const [view, setView] = useState<View>('home');
+  const [filters, setFilters] = useState<Filters>(loadFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  const [dialog, setDialog] = useState<null | 'settings' | 'accounts'>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const rescan = useCallback(async () => {
@@ -34,187 +64,211 @@ export function App() {
   useEffect(() => {
     (async () => {
       setSettings(await window.gameCenter.getSettings());
-      const cached = await window.gameCenter.getLibrary();
-      setLib(cached);
+      setLib(await window.gameCenter.getLibrary());
       rescan();
     })();
   }, [rescan]);
 
   useEffect(() => {
+    const { query: _q, ...persist } = filters;
+    localStorage.setItem(FILTERS_KEY, JSON.stringify(persist));
+  }, [filters]);
+
+  useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
   const allGames = useMemo(() => lib.results.flatMap((r) => r.games), [lib]);
   const fav = useMemo(() => new Set(settings?.favorites ?? []), [settings]);
   const hidden = useMemo(() => new Set(settings?.hidden ?? []), [settings]);
+  const visibleGames = useMemo(() => allGames.filter((g) => !hidden.has(g.id)), [allGames, hidden]);
+  const filtered = useMemo(() => applyFilters(allGames, filters, fav, hidden), [allGames, filters, fav, hidden]);
+  const featured = useMemo(() => pickFeatured(visibleGames, fav), [visibleGames, fav]);
 
-  const counts = useMemo(() => {
+  const platformCounts = useMemo(() => {
     const c: Partial<Record<PlatformId, number>> = {};
-    for (const g of allGames) if (!hidden.has(g.id)) c[g.platform] = (c[g.platform] ?? 0) + 1;
+    for (const g of visibleGames) c[g.platform] = (c[g.platform] ?? 0) + 1;
     return c;
-  }, [allGames, hidden]);
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = allGames.filter(
-      (g) =>
-        (showHidden ? hidden.has(g.id) : !hidden.has(g.id)) &&
-        (platform === 'all' || g.platform === platform) &&
-        (status === 'all' ||
-          (status === 'installed' && g.installed) ||
-          (status === 'notInstalled' && !g.installed) ||
-          (status === 'favorites' && fav.has(g.id))) &&
-        (!q || g.title.toLowerCase().includes(q))
-    );
-    const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title, 'pt', { sensitivity: 'base' });
-    return list.sort((a, b) => {
-      const fa = fav.has(a.id) ? 0 : 1;
-      const fb = fav.has(b.id) ? 0 : 1;
-      if (fa !== fb) return fa - fb;
-      if (sort === 'platform') return a.platform.localeCompare(b.platform) || byTitle(a, b);
-      if (sort === 'playtime') return (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || byTitle(a, b);
-      return byTitle(a, b);
-    });
-  }, [allGames, platform, status, query, sort, fav, hidden, showHidden]);
+  }, [visibleGames]);
 
   const updateSettings = async (next: Settings) => setSettings(await window.gameCenter.saveSettings(next));
 
-  const toggleIn = (key: 'favorites' | 'hidden', id: string) => {
+  const toggleIn = (key: 'favorites' | 'hidden', g: Game) => {
     if (!settings) return;
     const set = new Set(settings[key]);
-    set.has(id) ? set.delete(id) : set.add(id);
+    const adding = !set.has(g.id);
+    adding ? set.add(g.id) : set.delete(g.id);
     updateSettings({ ...settings, [key]: [...set] });
+    if (key === 'favorites') setToast(adding ? `${g.title} adicionado aos favoritos` : `${g.title} removido dos favoritos`);
+    else setToast(adding ? `${g.title} ocultado` : `${g.title} voltou à biblioteca`);
   };
 
-  const run = async (g: Game, which: 'launch' | 'install' | 'folder') => {
-    const action =
-      which === 'folder' ? (g.installPath ? { kind: 'folder' as const, path: g.installPath } : undefined) : g[which];
+  const run = async (g: Game, which: RunKind) => {
+    const action = which === 'folder' ? (g.installPath ? { kind: 'folder' as const, path: g.installPath } : undefined) : g[which];
     if (!action) return setToast('Esta ação não está disponível para este jogo.');
     const r = await window.gameCenter.run(action);
-    setToast(r.ok ? `${which === 'install' ? 'A abrir instalação de' : which === 'folder' ? 'A abrir pasta de' : 'A iniciar'} ${g.title}…` : `Erro: ${r.error}`);
+    setToast(
+      r.ok
+        ? `${which === 'install' ? 'A abrir' : which === 'folder' ? 'A abrir a pasta de' : 'A iniciar'} ${g.title}…`
+        : `Erro: ${r.error}`
+    );
   };
 
-  const libraryGames = allGames.filter((g) => !hidden.has(g.id));
-  const installedCount = libraryGames.filter((g) => g.installed).length;
-  const issues = lib.results.filter((r) => !r.ok || (r.notes?.length ?? 0) > 0);
+  const tile = (g: Game, mode: Filters['view'] = 'grid') => (
+    <GameTile
+      key={g.id}
+      game={g}
+      view={mode}
+      favorite={fav.has(g.id)}
+      hidden={hidden.has(g.id)}
+      onRun={(w) => run(g, w)}
+      onToggleFavorite={() => toggleIn('favorites', g)}
+      onToggleHidden={() => toggleIn('hidden', g)}
+    />
+  );
+
+  const openLibrary = (patch: Partial<Filters> = {}) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setView('library');
+  };
+
+  const byPlaytime = (a: Game, b: Game) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || a.title.localeCompare(b.title);
+  const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title, 'pt');
+  const favGames = visibleGames.filter((g) => fav.has(g.id)).sort(byTitle);
+  const installed = visibleGames.filter((g) => g.installed);
+  const mostPlayed = installed.filter((g) => g.playtimeMinutes).sort(byPlaytime);
+  const notInstalled = visibleGames.filter((g) => !g.installed).sort(byTitle);
+  const nFilters = activeFilterCount(filters);
+  const notes = lib.results.flatMap((r) =>
+    [...(r.notes ?? []), ...(r.error ? [`Erro: ${r.error}`] : [])].map((n) => ({ platform: r.platform, text: n }))
+  );
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="logo">◆</span> Game Center
-        </div>
-        <nav>
-          <button className={platform === 'all' ? 'active' : ''} onClick={() => setPlatform('all')}>
-            Todos <span className="count">{libraryGames.length}</span>
-          </button>
-          {PLATFORM_ORDER.filter((p) => counts[p]).map((p) => (
-            <button key={p} className={platform === p ? 'active' : ''} onClick={() => setPlatform(p)}>
-              <span className={`dot ${p}`} /> {PLATFORM_LABELS[p]} <span className="count">{counts[p]}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <div className="muted small">
-            {installedCount} instalados de {libraryGames.length}
-          </div>
-          <div className="muted small">
-            {scanning ? 'A procurar jogos…' : lib.scannedAt ? `Atualizado ${new Date(lib.scannedAt).toLocaleString('pt-PT')}` : ''}
-          </div>
-          <button className="ghost" onClick={() => setShowHidden((v) => !v)}>
-            {showHidden ? 'Voltar à biblioteca' : `Jogos ocultos (${hidden.size})`}
-          </button>
-          <button className="ghost" onClick={() => setShowAccounts(true)}>Contas</button>
-          <button className="ghost" onClick={() => setShowSettings(true)}>Definições</button>
-        </div>
-      </aside>
+    <div className="shell">
+      <nav className="rail">
+        <div className="rail-logo" title="Game Hub">GH</div>
+        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Início">
+          <HomeIcon /> <span>Início</span>
+        </button>
+        <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title="Biblioteca">
+          <LibraryIcon /> <span>Biblioteca</span>
+        </button>
+        <div className="rail-spacer" />
+        <button onClick={rescan} disabled={scanning} title="Atualizar biblioteca" className={scanning ? 'spinning' : ''}>
+          <RefreshIcon /> <span>{scanning ? 'A atualizar…' : 'Atualizar'}</span>
+        </button>
+        <button onClick={() => setDialog('accounts')} title="Contas">
+          <AccountsIcon /> <span>Contas</span>
+        </button>
+        <button onClick={() => setDialog('settings')} title="Definições">
+          <SettingsIcon /> <span>Definições</span>
+        </button>
+      </nav>
 
-      <main>
-        <header className="toolbar">
-          <input
-            className="search"
-            placeholder="Pesquisar jogos…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <div className="segmented">
-            {(
-              [
-                ['all', 'Todos'],
-                ['installed', 'Instalados'],
-                ['notInstalled', 'Por instalar'],
-                ['favorites', 'Favoritos']
-              ] as [StatusFilter, string][]
-            ).map(([k, l]) => (
-              <button key={k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>
-                {l}
-              </button>
-            ))}
+      <div className="main">
+        <header className="topbar">
+          <div className="search">
+            <SearchIcon width={18} />
+            <input
+              placeholder="Pesquisar na tua biblioteca"
+              value={filters.query}
+              onChange={(e) => {
+                setFilters({ ...filters, query: e.target.value });
+                if (e.target.value && view !== 'library') setView('library');
+              }}
+            />
           </div>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="title">Nome</option>
-            <option value="platform">Plataforma</option>
-            <option value="playtime">Tempo de jogo</option>
-          </select>
-          <button className="primary" onClick={rescan} disabled={scanning}>
-            {scanning ? 'A atualizar…' : 'Atualizar'}
-          </button>
+          <div className="topbar-stats muted small">
+            {installed.length} instalados · {visibleGames.length} na biblioteca
+            {lib.scannedAt && !scanning && ` · atualizado às ${new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}
+          </div>
         </header>
 
-        {issues.length > 0 && platform !== 'all' && (
-          <div className="notes">
-            {issues
-              .filter((r) => r.platform === platform)
-              .flatMap((r) => [...(r.notes ?? []), ...(r.error ? [`Erro: ${r.error}`] : [])])
-              .map((n, i) => (
-                <div key={i}>{n}</div>
-              ))}
-          </div>
-        )}
+        <div className="content">
+          {view === 'home' ? (
+            <>
+              {featured ? (
+                <Hero game={featured} favorite={fav.has(featured.id)} onRun={(w) => run(featured, w)} onToggleFavorite={() => toggleIn('favorites', featured)} />
+              ) : (
+                <div className="empty">{scanning ? 'A procurar jogos nas tuas plataformas…' : 'Ainda não encontrei jogos. Liga as tuas contas em Contas ou adiciona jogos nas Definições.'}</div>
+              )}
+              <div className="rows">
+                <Row title="Favoritos" games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g)} />
+                <Row title="Mais jogados" games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g)} />
+                <Row title="Instalados" games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g)} />
+                <Row title="Por instalar" games={notInstalled} onMore={() => openLibrary({ status: 'notInstalled', platforms: [] })} render={(g) => tile(g)} />
+                {favGames.length === 0 && visibleGames.length > 0 && (
+                  <p className="hint muted small">Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="library">
+              <div className="library-head">
+                <h1>Biblioteca</h1>
+                <span className="muted">{filtered.length} jogos</span>
+                <div className="chips">
+                  <button className={`chip ${filters.platforms.length === 0 ? 'on' : ''}`} onClick={() => setFilters({ ...filters, platforms: [] })}>
+                    Todas
+                  </button>
+                  {(Object.keys(PLATFORM_LABELS) as PlatformId[])
+                    .filter((p) => platformCounts[p])
+                    .map((p) => {
+                      const on = filters.platforms.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          className={`chip ${on ? 'on' : ''}`}
+                          onClick={() =>
+                            setFilters({ ...filters, platforms: on ? filters.platforms.filter((x) => x !== p) : [...filters.platforms, p] })
+                          }
+                        >
+                          <span className={`dot ${p}`} /> {PLATFORM_LABELS[p]} <span className="chip-count">{platformCounts[p]}</span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+              <FilterPanel filters={filters} onChange={setFilters} open={showFilters} onToggle={() => setShowFilters((v) => !v)} activeCount={nFilters} />
+              {filters.platforms.length === 1 &&
+                notes
+                  .filter((n) => n.platform === filters.platforms[0])
+                  .map((n, i) => (
+                    <div key={i} className="note">{n.text}</div>
+                  ))}
+              {filtered.length === 0 ? (
+                <div className="empty">
+                  Nenhum jogo corresponde aos filtros.{' '}
+                  <button className="link" onClick={() => setFilters({ ...DEFAULT_FILTERS, view: filters.view, sort: filters.sort })}>
+                    Limpar filtros
+                  </button>
+                </div>
+              ) : (
+                <div className={`grid ${filters.view}`}>{filtered.map((g) => tile(g, filters.view))}</div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
 
-        {visible.length === 0 ? (
-          <div className="empty">
-            {scanning
-              ? 'A procurar jogos nas tuas plataformas…'
-              : allGames.length === 0
-                ? 'Ainda não encontrei jogos. Carrega em Atualizar ou adiciona jogos nas Definições.'
-                : 'Nenhum jogo corresponde aos filtros.'}
-          </div>
-        ) : (
-          <section className="grid">
-            {visible.map((g) => (
-              <GameCard
-                key={g.id}
-                game={g}
-                favorite={fav.has(g.id)}
-                hidden={hidden.has(g.id)}
-                onRun={(w) => run(g, w)}
-                onToggleFavorite={() => toggleIn('favorites', g.id)}
-                onToggleHidden={() => toggleIn('hidden', g.id)}
-              />
-            ))}
-          </section>
-        )}
-      </main>
-
-      {showSettings && settings && (
+      {dialog === 'settings' && settings && (
         <SettingsDialog
           settings={settings}
           results={lib.results}
-          onClose={() => setShowSettings(false)}
+          onClose={() => setDialog(null)}
           onSave={async (s) => {
             await updateSettings(s);
-            setShowSettings(false);
+            setDialog(null);
             rescan();
           }}
         />
       )}
-      {showAccounts && settings && (
+      {dialog === 'accounts' && settings && (
         <AccountsDialog
           settings={settings}
-          onClose={() => setShowAccounts(false)}
+          onClose={() => setDialog(null)}
           onChanged={async (next) => {
             if (next) await updateSettings(next);
             rescan();
