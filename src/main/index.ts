@@ -114,8 +114,9 @@ keepGameCenterData();
 
 // Chromium sometimes leaves low-res tiles on screen (blurry sidebar/top bar) until a repaint.
 app.commandLine.appendSwitch('disable-low-res-tiling');
-// Test switch: GH_NO_GPU=1 draws without the GPU, to check whether the blur comes from the graphics driver.
-if (process.env.GH_NO_GPU) app.disableHardwareAcceleration();
+// GPU compositing left the window blurry at random on some PCs (seen with an RTX 5070).
+// The UI is light enough to draw without the GPU; GH_GPU=1 turns it back on.
+if (!process.env.GH_GPU) app.disableHardwareAcceleration();
 
 protocol.registerSchemesAsPrivileged([{ scheme: ART_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
