@@ -12,7 +12,8 @@ export interface TileProps {
   game: Game;
   favorite: boolean;
   hidden: boolean;
-  view?: ViewMode;
+  /** 'card' is the store-style card used in the Início rows */
+  view?: ViewMode | 'card';
   onRun(which: RunKind): void;
   onToggleFavorite(): void;
   onToggleHidden(): void;
@@ -134,6 +135,49 @@ export function GameTile(props: TileProps) {
   const meta = [PLATFORM_LABELS[game.platform], formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
     .filter(Boolean)
     .join(' · ');
+
+  if (view === 'card') {
+    const detail = game.installed
+      ? [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || 'Instalado'
+      : 'Por instalar';
+    return (
+      <div
+        className={`card ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
+        tabIndex={0}
+        onClick={onOpen}
+        onDoubleClick={primary}
+        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenuAnchor(new DOMRect(e.clientX, e.clientY, 0, 0));
+        }}
+      >
+        <div className="card-art">
+          <Cover game={game} />
+          {favorite && <span className="tile-fav" title="Favorito"><StarIcon filled width={15} height={15} /></span>}
+          <div className="card-badges">
+            <span className={`card-badge ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
+            {pending && <span className="card-badge upd"><UpdateIcon width={12} height={12} /> Atualização</span>}
+          </div>
+          <button
+            className={`card-play ${game.installed ? 'btn-play' : 'btn-install'}`}
+            title={game.installed ? 'Jogar' : 'Instalar'}
+            onClick={stop(primary)}
+            onDoubleClick={(e) => e.stopPropagation()}
+            disabled={!(game.installed ? game.launch : game.install)}
+          >
+            {game.installed ? <PlayIcon width={18} /> : <DownloadIcon width={18} />}
+          </button>
+        </div>
+        <div className="card-info">
+          <div className="card-title">{game.title}</div>
+          <div className="card-sub">{(game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform]}</div>
+          <div className="card-detail">{detail}</div>
+        </div>
+        {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
+      </div>
+    );
+  }
 
   if (view === 'list') {
     return (

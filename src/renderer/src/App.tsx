@@ -66,7 +66,6 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'settings' | 'accounts'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const [allGenres, setAllGenres] = useState(false);
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem('gc.rail') === 'open');
   useEffect(() => localStorage.setItem('gc.rail', railOpen ? 'open' : 'closed'), [railOpen]);
 
@@ -158,7 +157,7 @@ export function App() {
     );
   };
 
-  const tile = (g: Game, mode: Filters['view'] = 'grid') => (
+  const tile = (g: Game, mode: Filters['view'] | 'card' = 'grid') => (
     <GameTile
       key={g.id}
       game={g}
@@ -296,10 +295,10 @@ export function App() {
                     <span className="link">Ver atualizações</span>
                   </button>
                 )}
-                <Row title="Favoritos" games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g)} />
-                <Row title="Mais jogados" games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g)} />
-                <Row title="Instalados" games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g)} />
-                <Row title="Por instalar" games={notInstalled} onMore={() => openLibrary({ status: 'notInstalled', platforms: [] })} render={(g) => tile(g)} />
+                <Row title="Favoritos" games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title="Mais jogados" games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title="Instalados" games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title="Por instalar" games={notInstalled} onMore={() => openLibrary({ status: 'notInstalled', platforms: [] })} render={(g) => tile(g, 'card')} />
                 {favGames.length === 0 && visibleGames.length > 0 && (
                   <p className="hint muted small">Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.</p>
                 )}
@@ -309,57 +308,16 @@ export function App() {
             <div className="library">
               <div className="library-head">
                 <h1>Biblioteca</h1>
-                <span className="muted">{filtered.length} jogos</span>
-                <div className="chips">
-                  <button className={`chip ${filters.platforms.length === 0 ? 'on' : ''}`} onClick={() => setFilters({ ...filters, platforms: [] })}>
-                    Todas
-                  </button>
-                  {(Object.keys(PLATFORM_LABELS) as PlatformId[])
-                    .filter((p) => platformCounts[p] || filters.platforms.includes(p))
-                    .map((p) => {
-                      const on = filters.platforms.includes(p);
-                      return (
-                        <button
-                          key={p}
-                          className={`chip ${on ? 'on' : ''}`}
-                          onClick={() =>
-                            setFilters({ ...filters, platforms: on ? filters.platforms.filter((x) => x !== p) : [...filters.platforms, p] })
-                          }
-                        >
-                          <span className={`dot ${p}`} /> {PLATFORM_LABELS[p]} <span className="chip-count">{platformCounts[p] ?? 0}</span>
-                        </button>
-                      );
-                    })}
-                </div>
               </div>
-              {genres.length > 0 && (
-                <div className="genre-chips">
-                  <span className="label">Géneros</span>
-                  {(allGenres ? genres : genres.slice(0, 12)).map(([name, n]) => {
-                    const on = filters.genres.includes(name);
-                    return (
-                      <button
-                        key={name}
-                        className={`chip genre ${on ? 'on' : ''}`}
-                        onClick={() => setFilters({ ...filters, genres: on ? filters.genres.filter((x) => x !== name) : [...filters.genres, name] })}
-                      >
-                        {name} <span className="chip-count">{n}</span>
-                      </button>
-                    );
-                  })}
-                  {genres.length > 12 && (
-                    <button className="link small" onClick={() => setAllGenres((v) => !v)}>
-                      {allGenres ? 'Menos' : `+${genres.length - 12} géneros`}
-                    </button>
-                  )}
-                  {filters.genres.length > 0 && (
-                    <button className="link small" onClick={() => setFilters({ ...filters, genres: [] })}>
-                      Limpar géneros
-                    </button>
-                  )}
-                </div>
-              )}
-              <FilterPanel filters={filters} onChange={setFilters} open={showFilters} onToggle={() => setShowFilters((v) => !v)} activeCount={nFilters} />
+              <FilterPanel
+                filters={filters}
+                onChange={setFilters}
+                open={showFilters}
+                onToggle={() => setShowFilters((v) => !v)}
+                total={filtered.length}
+                platformCounts={platformCounts}
+                genres={genres}
+              />
               {filters.platforms.length === 1 &&
                 notes
                   .filter((n) => n.platform === filters.platforms[0])
