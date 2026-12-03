@@ -12,6 +12,7 @@ import { scanUbisoft } from './scanners/ubisoft';
 import { scanBattlenet } from './scanners/battlenet';
 import { scanManual } from './scanners/manual';
 import { withOnlineLibrary } from './accounts';
+import { applyMeta, lookup, MetaCache, needsLookup } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
 
@@ -70,11 +71,52 @@ export function scanAll(): Promise<LibrarySnapshot> {
         }
       })
     );
+    const meta = await readJson<MetaCache>('metadata.json', {});
+    for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };
     await writeJson('library.json', snap);
+    void enrich(snap, meta);
     return snap;
   })().finally(() => {
     scanning = null;
   });
   return scanning;
+}
+
+type Listener = (s: LibrarySnapshot) => void;
+const listeners: Listener[] = [];
+export function onLibraryUpdated(l: Listener): void {
+  listeners.push(l);
+}
+
+let enriching = false;
+
+/**
+ * Looks up genres and artwork for games not in the metadata cache, one request
+ * at a time to stay inside the Steam store's rate limit, and pushes updates.
+ */
+async function enrich(snap: LibrarySnapshot, meta: MetaCache): Promise<void> {
+  if (enriching) return;
+  enriching = true;
+  try {
+    const todo = snap.results.flatMap((r) => r.games).filter((g) => needsLookup(g, meta[g.id]));
+    // installed games first: they're the ones on screen
+    todo.sort((a, b) => Number(b.installed) - Number(a.installed));
+    let changed = 0;
+    for (const g of todo) {
+      meta[g.id] = await lookup(g);
+      applyMeta(g, meta[g.id]);
+      changed++;
+      if (changed % 10 === 0 || changed === todo.length) {
+        await writeJson('metadata.json', meta);
+        await writeJson('library.json', snap);
+        listeners.forEach((l) => l(snap));
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  } catch (e) {
+    console.error('[metadata]', e);
+  } finally {
+    enriching = false;
+  }
 }

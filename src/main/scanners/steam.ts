@@ -3,9 +3,12 @@ import { Game, ScanResult, Settings, UpdateInfo } from '../../shared/types';
 import { child, parseVdf, str, VdfNode } from '../util/vdf';
 import { listDir, readText, exists } from '../util/fs';
 import { readRegValue } from '../util/registry';
+import { artUrl, findSteamArt } from '../steamArt';
 
 /** Tools and runtimes that Steam installs but are not games. */
 const NON_GAMES = new Set(['228980', '1070560', '1391110', '1628350', '1493710', '250820', '1826330']);
+
+const CDN = 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps';
 
 export function steamCover(appId: string): string {
   return `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`;
@@ -19,7 +22,8 @@ export function steamGame(appId: string, title: string, installed: boolean): Gam
     title,
     installed,
     coverUrl: steamCover(appId),
-    heroUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_hero.jpg`,
+    coverFallbacks: [`${CDN}/${appId}/header.jpg`],
+    heroUrl: `${CDN}/${appId}/library_hero.jpg`,
     launch: { kind: 'url', url: `steam://rungameid/${appId}` },
     install: { kind: 'url', url: `steam://install/${appId}` }
   };
@@ -103,7 +107,7 @@ export function mostRecentSteamId(loginUsersVdf: string): string | undefined {
   return [...ids].sort((a, b) => ts(b) - ts(a))[0];
 }
 
-async function findSteamRoot(): Promise<string | undefined> {
+export async function findSteamRoot(): Promise<string | undefined> {
   const candidates = [
     await readRegValue('HKEY_CURRENT_USER\\Software\\Valve\\Steam', 'SteamPath'),
     await readRegValue('HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'),
@@ -186,6 +190,23 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
   } else {
     notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');
   }
+
+  // Prefer the artwork the Steam client already has on disk: it also exists for
+  // newer games, whose store images live under hashed paths.
+  const cache = path.join(root, 'appcache', 'librarycache');
+  await Promise.all(
+    [...games.values()].map(async (g) => {
+      const [capsule, hero] = await Promise.all([
+        findSteamArt(g.platformGameId, 'capsule', cache),
+        findSteamArt(g.platformGameId, 'hero', cache)
+      ]);
+      if (capsule) {
+        g.coverFallbacks = [g.coverUrl!, ...(g.coverFallbacks ?? [])];
+        g.coverUrl = artUrl(g.platformGameId, 'capsule');
+      }
+      if (hero) g.heroUrl = artUrl(g.platformGameId, 'hero');
+    })
+  );
 
   return { platform: 'steam', ok: true, notes, games: [...games.values()] };
 }

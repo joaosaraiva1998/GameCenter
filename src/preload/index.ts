@@ -4,6 +4,11 @@ import type { GameCenterApi } from '../shared/types';
 const api: GameCenterApi = {
   getLibrary: () => ipcRenderer.invoke('library:get'),
   rescan: () => ipcRenderer.invoke('library:rescan'),
+  onLibraryUpdated: (cb) => {
+    const h = (_e: unknown, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('library:updated', h);
+    return () => ipcRenderer.removeListener('library:updated', h);
+  },
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
   run: (a) => ipcRenderer.invoke('action:run', a),

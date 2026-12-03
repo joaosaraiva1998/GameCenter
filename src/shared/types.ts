@@ -50,6 +50,10 @@ export interface Game {
   sizeBytes?: number;
   playtimeMinutes?: number;
   coverUrl?: string;
+  /** Tried in order when coverUrl fails to load */
+  coverFallbacks?: string[];
+  /** Genres from the Steam store, in Portuguese */
+  genres?: string[];
   /** Wide artwork for the featured banner */
   heroUrl?: string;
   launch?: Action;
@@ -104,6 +108,8 @@ export interface AccountsStatus {
 export interface GameCenterApi {
   getLibrary(): Promise<LibrarySnapshot>;
   rescan(): Promise<LibrarySnapshot>;
+  /** Called when covers and genres arrive after a scan. Returns an unsubscribe function. */
+  onLibraryUpdated(cb: (s: LibrarySnapshot) => void): () => void;
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<Settings>;
   run(action: Action): Promise<{ ok: boolean; error?: string }>;

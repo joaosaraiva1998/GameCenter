@@ -9,8 +9,8 @@ import { GameDetails, DetailAction } from './GameDetails';
 import { UpdatesView } from './UpdatesView';
 import { hasPendingUpdate } from './updates';
 import { FilterPanel } from './FilterPanel';
-import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, pickFeatured } from './filters';
-import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
+import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
+import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon, MenuIcon } from './icons';
 
 type View = 'home' | 'library' | 'updates';
 const FILTERS_KEY = 'gc.filters';
@@ -55,6 +55,9 @@ export function App() {
   const [dialog, setDialog] = useState<null | 'settings' | 'accounts'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [allGenres, setAllGenres] = useState(false);
+  const [railOpen, setRailOpen] = useState(() => localStorage.getItem('gc.rail') === 'open');
+  useEffect(() => localStorage.setItem('gc.rail', railOpen ? 'open' : 'closed'), [railOpen]);
 
   const rescan = useCallback(async () => {
     setScanning(true);
@@ -71,6 +74,7 @@ export function App() {
       setLib(await window.gameCenter.getLibrary());
       rescan();
     })();
+    return window.gameCenter.onLibraryUpdated((s) => setLib({ ...s }));
   }, [rescan]);
 
   useEffect(() => {
@@ -96,6 +100,8 @@ export function App() {
     for (const g of visibleGames) c[g.platform] = (c[g.platform] ?? 0) + 1;
     return c;
   }, [visibleGames]);
+
+  const genres = useMemo(() => genreCounts(visibleGames), [visibleGames]);
 
   const updateSettings = async (next: Settings) => setSettings(await window.gameCenter.saveSettings(next));
 
@@ -165,17 +171,25 @@ export function App() {
 
   return (
     <div className="shell">
-      <nav className="rail">
-        <div className="rail-logo" title="Game Hub">GH</div>
+      <nav className={`rail ${railOpen ? 'open' : ''}`}>
+        <div className="rail-top">
+          <div className="rail-logo" title="Game Hub">GH</div>
+          <span className="rail-name">Game Hub</span>
+        </div>
+        <button className="rail-toggle" onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral'}>
+          <MenuIcon /> <span>{railOpen ? 'Encolher' : 'Expandir'}</span>
+        </button>
         <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Início">
           <HomeIcon /> <span>Início</span>
         </button>
         <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title="Biblioteca">
           <LibraryIcon /> <span>Biblioteca</span>
+          <em className="rail-count">{visibleGames.length}</em>
         </button>
         <button className={view === 'updates' ? 'active' : ''} onClick={() => setView('updates')} title="Atualizações">
           <UpdateIcon /> <span>Atualizações</span>
           {pendingUpdates.length > 0 && <b className="rail-badge">{pendingUpdates.length}</b>}
+          {pendingUpdates.length > 0 && <em className="rail-count">{pendingUpdates.length}</em>}
         </button>
         <div className="rail-spacer" />
         <button onClick={rescan} disabled={scanning} title="Atualizar biblioteca" className={scanning ? 'spinning' : ''}>
@@ -202,10 +216,12 @@ export function App() {
               }}
             />
           </div>
-          <div className="topbar-stats muted small">
-            {installed.length} instalados · {visibleGames.length} na biblioteca
-            {lib.scannedAt && !scanning && ` · atualizado às ${new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}
-          </div>
+          {view === 'library' && (
+            <div className="topbar-stats muted small">
+              {installed.length} instalados · {visibleGames.length - installed.length} por instalar
+              {lib.scannedAt && !scanning && ` · atualizado às ${new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}
+            </div>
+          )}
         </header>
 
         <div className="content">
@@ -270,6 +286,33 @@ export function App() {
                     })}
                 </div>
               </div>
+              {genres.length > 0 && (
+                <div className="genre-chips">
+                  <span className="label">Géneros</span>
+                  {(allGenres ? genres : genres.slice(0, 12)).map(([name, n]) => {
+                    const on = filters.genres.includes(name);
+                    return (
+                      <button
+                        key={name}
+                        className={`chip genre ${on ? 'on' : ''}`}
+                        onClick={() => setFilters({ ...filters, genres: on ? filters.genres.filter((x) => x !== name) : [...filters.genres, name] })}
+                      >
+                        {name} <span className="chip-count">{n}</span>
+                      </button>
+                    );
+                  })}
+                  {genres.length > 12 && (
+                    <button className="link small" onClick={() => setAllGenres((v) => !v)}>
+                      {allGenres ? 'Menos' : `+${genres.length - 12} géneros`}
+                    </button>
+                  )}
+                  {filters.genres.length > 0 && (
+                    <button className="link small" onClick={() => setFilters({ ...filters, genres: [] })}>
+                      Limpar géneros
+                    </button>
+                  )}
+                </div>
+              )}
               <FilterPanel filters={filters} onChange={setFilters} open={showFilters} onToggle={() => setShowFilters((v) => !v)} activeCount={nFilters} />
               {filters.platforms.length === 1 &&
                 notes

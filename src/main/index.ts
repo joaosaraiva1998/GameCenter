@@ -1,4 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { pathToFileURL } from 'node:url';
+import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
+import { onLibraryUpdated } from './library';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -84,7 +87,22 @@ function createWindow(): void {
 
 keepGameCenterData();
 
+protocol.registerSchemesAsPrivileged([{ scheme: ART_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+/** Serves Steam's locally cached artwork as ghimg://steam/<appid>/<kind>. */
+function registerArtProtocol(): void {
+  protocol.handle(ART_SCHEME, async (req) => {
+    const u = new URL(req.url);
+    const [appId, kind] = u.pathname.replace(/^\//, '').split('/');
+    const file = u.hostname === 'steam' ? await findSteamArt(appId, kind as ArtKind) : undefined;
+    if (!file) return new Response('not found', { status: 404 });
+    return net.fetch(pathToFileURL(file).toString());
+  });
+}
+
 app.whenReady().then(() => {
+  registerArtProtocol();
+  onLibraryUpdated((snap) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('library:updated', snap)));
   ipcMain.handle('library:get', () => getCachedLibrary());
   ipcMain.handle('library:rescan', () => scanAll());
   ipcMain.handle('settings:get', () => getSettings());

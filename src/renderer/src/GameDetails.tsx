@@ -57,6 +57,13 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             <div>
               <div className="hero-kicker">{PLATFORM_LABELS[game.platform]}</div>
               <h1>{game.title}</h1>
+              {!!game.genres?.length && (
+                <div className="genres-line">
+                  {game.genres.map((x) => (
+                    <span key={x} className="genre-tag">{x}</span>
+                  ))}
+                </div>
+              )}
               {pending && (
                 <div className={`update-pill ${u?.status}`}>
                   <UpdateIcon width={14} /> {updateLabel(game)}

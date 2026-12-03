@@ -31,3 +31,4 @@ export function StarIcon({ filled, ...p }: SVGProps<SVGSVGElement> & { filled?: 
   );
 }
 export const UpdateIcon = base('M4 12a8 8 0 0 1 13.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 0 1-13.7 5.7L4 15.4M4 20v-4.6h4.6');
+export const MenuIcon = base('M4 6h16M4 12h16M4 18h16');

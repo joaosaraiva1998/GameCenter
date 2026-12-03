@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
 import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
 import { hasPendingUpdate } from './updates';
@@ -46,10 +47,12 @@ export function formatSize(b?: number): string | null {
 }
 
 export function Cover({ game, className }: { game: Game; className?: string }) {
-  const [ok, setOk] = useState(true);
-  useEffect(() => setOk(true), [game.coverUrl]);
-  if (game.coverUrl && ok)
-    return <img className={className} src={game.coverUrl} alt="" loading="lazy" draggable={false} onError={() => setOk(false)} />;
+  const sources = [game.coverUrl, ...(game.coverFallbacks ?? [])].filter((u): u is string => !!u);
+  const key = sources.join('|');
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [key]);
+  if (i < sources.length)
+    return <img className={className} src={sources[i]} alt="" loading="lazy" draggable={false} onError={() => setI((n) => n + 1)} />;
   const h = hue(game.title);
   return (
     <div className={`placeholder ${className ?? ''}`} style={{ background: `linear-gradient(160deg, hsl(${h} 40% 30%), hsl(${(h + 60) % 360} 45% 12%))` }}>
@@ -59,13 +62,30 @@ export function Cover({ game, className }: { game: Game; className?: string }) {
   );
 }
 
-function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, onOpen, close }: TileProps & { close(): void }) {
+function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, onOpen, close, anchor }: TileProps & { close(): void; anchor: DOMRect | null }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
     const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
+    const onScroll = () => close();
     document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    window.addEventListener('wheel', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('wheel', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, [close]);
+  // Rendered on <body> with a fixed position so rows and grids never clip it
+  useLayoutEffect(() => {
+    if (!ref.current || !anchor) return;
+    const { width, height } = ref.current.getBoundingClientRect();
+    const left = Math.min(Math.max(8, anchor.right - width), window.innerWidth - width - 8);
+    const below = anchor.bottom + 6;
+    const top = below + height < window.innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
+    setPos({ left, top });
+  }, [anchor]);
   const item = (label: string, fn: () => void) => (
     <button
       onClick={(e) => {
@@ -77,15 +97,22 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {label}
     </button>
   );
-  return (
-    <div className="menu" ref={ref}>
+  return createPortal(
+    <div
+      className="menu"
+      ref={ref}
+      style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? -9999, right: 'auto', bottom: 'auto' }}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
       {game.installed ? item('Jogar', () => onRun('launch')) : game.install && item('Instalar', () => onRun('install'))}
       {item('Ver detalhes', onOpen)}
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -96,7 +123,13 @@ export function GameTile(props: TileProps) {
     e.stopPropagation();
     fn();
   };
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenuAnchor] = useState<DOMRect | null>(null);
+  const toggleMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenuAnchor((m) => (m ? null : r));
+  };
+  const closeMenu = () => setMenuAnchor(null);
   const primary = () => onRun(game.installed ? 'launch' : 'install');
   const meta = [PLATFORM_LABELS[game.platform], formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
     .filter(Boolean)
@@ -119,10 +152,10 @@ export function GameTile(props: TileProps) {
           {game.installed ? 'Jogar' : 'Instalar'}
         </button>
         <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
-          <button className="icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
+          <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
             <MoreIcon />
           </button>
-          {menu && <TileMenu {...props} close={() => setMenu(false)} />}
+          {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
         </div>
       </div>
     );
@@ -137,7 +170,7 @@ export function GameTile(props: TileProps) {
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       onContextMenu={(e) => {
         e.preventDefault();
-        setMenu(true);
+        setMenuAnchor(new DOMRect(e.clientX, e.clientY, 0, 0));
       }}
     >
       <div className="tile-art">
@@ -156,16 +189,12 @@ export function GameTile(props: TileProps) {
             <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
               <StarIcon filled={favorite} width={18} height={18} />
             </button>
-            <button className="icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
+            <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
               <MoreIcon />
             </button>
           </div>
         </div>
-        {menu && (
-          <div onClick={(e) => e.stopPropagation()}>
-            <TileMenu {...props} close={() => setMenu(false)} />
-          </div>
-        )}
+        {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
       </div>
       {view === 'grid' && (
         <div className="tile-caption">
