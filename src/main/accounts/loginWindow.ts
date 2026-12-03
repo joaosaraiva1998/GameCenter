@@ -35,13 +35,24 @@ export function openLoginWindow(opts: {
           win.close();
         }
       } catch (e) {
+        console.error(`[login] ${opts.title}:`, e);
         done = true;
         reject(e);
         win.close();
       }
     };
+    // Catch the redirect before it is loaded: return pages such as https://localhost/...
+    // don't exist, so they would otherwise end on a connection error page.
+    const ses = win.webContents.session;
+    ses.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, cb) => {
+      if (details.resourceType === 'mainFrame' && details.webContentsId === win.webContents.id) void check(details.url);
+      cb({});
+    });
+    win.on('closed', () => ses.webRequest.onBeforeRequest(null));
+    win.webContents.on('will-navigate', (_e, url) => void check(url));
     win.webContents.on('will-redirect', (_e, url) => void check(url));
     win.webContents.on('did-navigate', (_e, url) => void check(url));
+    win.webContents.on('did-fail-load', (_e, _code, _desc, url, isMainFrame) => isMainFrame && void check(url));
     win.webContents.on('did-finish-load', () => void check(win.webContents.getURL()));
     win.webContents.setWindowOpenHandler(({ url }) => {
       win.loadURL(url);

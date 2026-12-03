@@ -5,7 +5,10 @@ import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { accountsStatus, connect, disconnect, loginSteam } from './accounts';
 
-const errorResult = (e: unknown) => ({ ok: false, error: (e as Error).message });
+const errorResult = (e: unknown) => {
+  console.error('[accounts]', e);
+  return { ok: false, error: (e as Error).message };
+};
 
 const ALLOWED_PROTOCOLS = [
   'steam:',
