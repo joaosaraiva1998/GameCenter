@@ -100,6 +100,8 @@ export interface Settings {
    * nor sent back to the window.
    */
   steamApiKey?: string;
+  /** Minimizing or closing the window keeps Game Hub next to the clock */
+  minimizeToTray?: boolean;
   /** Set by main: a Steam Web API key is saved */
   hasSteamApiKey?: boolean;
   /** SteamID64; auto-detected from loginusers.vdf when empty */

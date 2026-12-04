@@ -231,6 +231,14 @@ describe('Contas e Definições', () => {
     expect(input.type).toBe('password');
   });
 
+  it('turns on "minimize to tray" in the settings', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText(/Ficar na área de notificação/));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(true));
+  });
+
   it('adds a manual game in the settings and saves', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));

@@ -55,6 +55,13 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
       <div className="dialog">
         <h2>Definições</h2>
 
+        <h3>Janela</h3>
+        <label className="row">
+          <input type="checkbox" checked={!!s.minimizeToTray} onChange={(e) => setS({ ...s, minimizeToTray: e.target.checked })} />
+          <span className="grow">Ficar na área de notificação (junto ao relógio) ao minimizar ou fechar</span>
+        </label>
+        <p className="muted small">Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.</p>
+
         <h3>Plataformas</h3>
         <div className="platform-list">
           {ALL.map((p) => (

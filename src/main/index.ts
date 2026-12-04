@@ -1,5 +1,6 @@
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
+import { attachTrayBehaviour, setupTray } from './tray';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
@@ -84,7 +85,7 @@ function keepGameCenterData(): void {
   if (existsSync(legacy)) app.setPath('userData', legacy);
 }
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -108,7 +109,15 @@ function createWindow(): void {
   });
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  attachTrayBehaviour(win);
+  void getSettings().then((s) => setupTray(win, !!s.minimizeToTray));
+  return win;
 }
+
+const applyTray = (s: Settings) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (win) setupTray(win, !!s.minimizeToTray);
+};
 
 keepGameCenterData();
 
@@ -137,7 +146,11 @@ app.whenReady().then(() => {
   ipcMain.handle('library:get', () => getCachedLibrary());
   ipcMain.handle('library:rescan', () => scanAll());
   ipcMain.handle('settings:get', () => getSettings());
-  ipcMain.handle('settings:save', (_e, s: Settings) => saveSettings(s));
+  ipcMain.handle('settings:save', async (_e, s: Settings) => {
+    const saved = await saveSettings(s);
+    applyTray(saved);
+    return saved;
+  });
   ipcMain.handle('action:run', (_e, a: Action) => runAction(a));
   ipcMain.handle('dialog:pickExe', async () => {
     const r = await dialog.showOpenDialog({
