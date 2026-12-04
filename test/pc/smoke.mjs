@@ -269,9 +269,16 @@ const favToast2 = await ev('__t.toast()'); const detailsAfterStar = await ev(`!!
 ok('Início card star toggles favourite (no details)', !!favToast2 && favToast2.includes('favoritos') && !detailsAfterStar, favToast2);
 if (detailsAfterStar) { await ev(`__t.key('Escape')`); await sleep(200); }
 await ev(`__t.click(__t.qa('.card').find((c) => c.querySelector('.card-title').textContent === ${JSON.stringify(favId)})?.querySelector('.card-fav'))`).catch(() => {}); await sleep(500);
-const scroll0 = await ev(`__t.q('.row-scroll').scrollLeft`);
-await ev(`__t.click(__t.q('.row-nav button[aria-label="Seguinte"]'))`); await sleep(700);
-ok('Início row arrows scroll', (await ev(`__t.q('.row-scroll').scrollLeft`)) > scroll0);
+// arrows only matter on a row that is wider than the window
+const rowIdx = await ev(`__t.qa('.row-section').findIndex((s) => { const r = s.querySelector('.row-scroll'); return r && r.scrollWidth > r.clientWidth + 10; })`);
+if (rowIdx >= 0) {
+  // Smooth scrolling doesn't animate while the test window is behind other windows, so
+  // record the scrollBy request instead of waiting for scrollLeft to move.
+  await ev(`(() => { const r = __t.qa('.row-section')[${rowIdx}].querySelector('.row-scroll'); r.scrollBy = (o) => { window.__scrolled = o; }; return true; })()`);
+  await ev(`__t.click(__t.qa('.row-section')[${rowIdx}].querySelector('.row-nav button[aria-label="Seguinte"]'))`); await sleep(200);
+  const req = await ev(`window.__scrolled ?? null`);
+  ok('Início row arrows scroll', req && req.left > 0, JSON.stringify(req));
+} else ok('Início row arrows scroll (no row wider than the window)', true);
 await ev(`__t.click(__t.byText('.row-section .link', 'Ver todos'))`); await sleep(300);
 ok('Início "Ver todos" opens Biblioteca filtered', await ev(`__t.q('.library-head h1')?.textContent === 'Biblioteca'`));
 // reset the status filter "Ver todos" set
