@@ -23,7 +23,15 @@ for (let i = 0; i < 60 && !isolated; i++) {
 if (!isolated || !DATA_DIR || !String(isolated).toLowerCase().startsWith(DATA_DIR.toLowerCase())) { console.log('NOT ISOLATED, aborting:', isolated); process.exit(2); }
 console.log('test data folder:', isolated);
 // shell.openExternal/openPath calls (window links) are recorded too but are not app actions
-const actions = async () => main.evaluate('JSON.stringify(globalThis.__actions.splice(0))').then(JSON.parse);
+// settings saves are kept apart (favourites, last played… save settings all the time)
+const savedSettings = [];
+const actions = async () => {
+  const all = JSON.parse(await main.evaluate('JSON.stringify(globalThis.__actions.splice(0))'));
+  savedSettings.push(...all.filter((x) => x.kind === 'settingsSave'));
+  return all.filter((x) => x.kind !== 'settingsSave');
+};
+const saves = async () => { await actions(); return savedSettings.splice(0); };
+const fakeAccounts = (v) => main.evaluate(`globalThis.__fakeAccounts = ${JSON.stringify(v)}; true`);
 const failPrefixes = (arr) => main.evaluate(`globalThis.__failPrefixes = ${JSON.stringify(arr)}; true`);
 
 // ---------- renderer ----------
@@ -377,6 +385,43 @@ if (await ev(`(${epicBtn})?.textContent.includes('Entrar no navegador') ?? false
 await ev(`(() => { const b = __t.byText('.overlay .dialog-actions button', 'Concluído'); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(400);
 ok('Contas closes', await ev(`!__t.q('.overlay')`));
 await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
+
+// Desligar (Epic shown as connected only inside this test copy; the disconnect is recorded)
+const closeContas = async () => { await ev(`(() => { const b = __t.byText('.overlay .dialog-actions button', 'Concluído'); if (b) b.click(); return true; })()`); await sleep(500); await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); };
+await fakeAccounts({ epic: { displayName: 'Conta de teste', accountId: 'test' } });
+await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
+const epicOff = `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === 'Epic Games')?.querySelector('button.ghost')`;
+ok('Contas: connected Epic shows "Desligar"', await ev(`(${epicOff})?.textContent === 'Desligar'`), await rowText('Epic Games'));
+await actions();
+await ev(`(() => { window.__confirmText = null; window.confirm = (t) => { window.__confirmText = t; return false; }; (${epicOff}).click(); return true; })()`); await sleep(400);
+const askText = await ev(`window.__confirmText`);
+a = await actions();
+ok('Desligar asks for confirmation', !!askText, askText ?? 'no confirm dialog');
+ok('Desligar: cancelling keeps the account', a.length === 0, JSON.stringify(a));
+await ev(`(() => { window.confirm = () => true; (${epicOff}).click(); return true; })()`); await sleep(500);
+a = await actions();
+ok('Desligar: confirming disconnects that account only', a.length === 1 && a[0].kind === 'disconnect' && a[0].id === 'epic', JSON.stringify(a));
+await fakeAccounts(null);
+await closeContas();
+
+// Desligar Steam: save a fake key in the copy, then remove key + SteamID
+const keyInput = `__t.qa('.overlay input').find((x) => x.closest('label')?.textContent.includes('Web API key'))`;
+await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
+await ev(`__t.type(${keyInput}, '00000000000000000000000000000000'); true`); await sleep(150);
+await saves();
+await closeContas();
+let sv = await saves();
+ok('Steam: a typed key is saved (value never recorded)', sv.some((x) => x.steamApiKey === 'set'), JSON.stringify(sv));
+let st2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+ok('Steam: settings only say a key exists (no key in settings)', st2.hasSteamApiKey === true && !('steamApiKey' in st2 && st2.steamApiKey), `hasSteamApiKey=${st2.hasSteamApiKey}`);
+await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
+ok('Steam: "Desligar Steam" shown when connected', await ev(`!!__t.byText('.overlay button', 'Desligar Steam')`));
+await ev(`__t.click(__t.byText('.overlay button', 'Desligar Steam'))`); await sleep(200);
+await closeContas();
+sv = await saves();
+ok('Desligar Steam sends steamApiKey "" and steamId ""', sv.some((x) => x.steamApiKey === 'empty' && x.steamId === 'empty'), JSON.stringify(sv));
+st2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+ok('Desligar Steam: key and SteamID gone', !st2.hasSteamApiKey && !st2.steamId, `hasSteamApiKey=${st2.hasSteamApiKey} steamId=${st2.steamId ? 'set' : 'empty'}`);
 
 // EA / Battle.net games found on the PC launch through their own launcher (recorded)
 for (const [p, prefix] of [['ea', 'origin2://'], ['battlenet', 'battlenet://']]) {

@@ -39,9 +39,23 @@ const STUBS = {
 // Any other channel, including ones added later, gets a recorder, so a new feature can never
 // reach the outside world from this test until it is reviewed and added here.
 const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status']);
+// Wrappers around real handlers, for checks that need to see or fake their data.
+globalThis.__fakeAccounts = null; // e.g. { epic: { displayName: 'Teste', accountId: 'x' } } to show a connected row
+const WRAP = {
+  // Records only the shape of what is saved; a key's value is never kept.
+  'settings:save': (fn) => async (e, s) => {
+    record({ kind: 'settingsSave', steamApiKey: s?.steamApiKey === undefined ? 'unchanged' : s.steamApiKey === '' ? 'empty' : 'set', steamId: s?.steamId === undefined ? 'unchanged' : s.steamId === '' ? 'empty' : 'set' });
+    return fn(e, s);
+  },
+  'accounts:status': (fn) => async (e, ...a) => ({ ...(await fn(e, ...a)), ...(globalThis.__fakeAccounts ?? {}) })
+};
 const realHandle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, fn) =>
-  realHandle(channel, STUBS[channel] ?? (REAL.has(channel) ? fn : (_e, ...args) => (record({ kind: 'unreviewed', channel, args: args.length }), { ok: false, error: 'stub' })));
+  realHandle(
+    channel,
+    STUBS[channel] ??
+      (REAL.has(channel) ? (WRAP[channel] ? WRAP[channel](fn) : fn) : (_e, ...args) => (record({ kind: 'unreviewed', channel, args: args.length }), { ok: false, error: 'stub' }))
+  );
 shell.openExternal = async (url) => void record({ kind: 'openExternal', url });
 shell.openPath = async (p) => (record({ kind: 'openPath', path: p }), '');
 
