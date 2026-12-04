@@ -191,13 +191,17 @@ async function fetchOwned(apiKey: string, steamId: string): Promise<OwnedRespons
   const url =
     'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?' +
     new URLSearchParams({
+      key: apiKey,
       steamid: steamId,
       include_appinfo: '1',
       include_played_free_games: '1',
       format: 'json'
     });
-  // Key in a header, not the URL, so it never shows up in logs or error messages
-  const res = await fetch(url, { headers: { 'x-webapi-key': apiKey } });
+  // The public Web API only reads the key from the address (a header gives 401). The address is
+  // never logged or shown, and the log file masks "key=" anyway.
+  const res = await fetch(url);
+  if (res.status === 401 || res.status === 403)
+    throw new Error('A Steam recusou a Web API key. Confirma-a em steamcommunity.com/dev/apikey e volta a colá-la em Contas.');
   if (!res.ok) throw new Error(`Steam Web API respondeu ${res.status}`);
   return (await res.json()) as OwnedResponse;
 }

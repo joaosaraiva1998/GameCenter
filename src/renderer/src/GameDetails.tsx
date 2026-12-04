@@ -3,6 +3,7 @@ import { Game, PLATFORM_LABELS } from '../../shared/types';
 import { DownloadIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
 import { Cover, formatHours, formatSize } from './GameTile';
 import { hasPendingUpdate, updateLabel } from './updates';
+import { missingInfo } from './missingInfo';
 
 export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify';
 
@@ -29,6 +30,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   const pending = hasPendingUpdate(game);
+  const missing = missingInfo(game);
   const u = game.update;
   const bg = heroOk && game.heroUrl ? game.heroUrl : game.coverUrl;
 
@@ -90,7 +92,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             </button>
           )}
           <button className={`btn-ghost big ${favorite ? 'fav-on' : ''}`} onClick={onToggleFavorite}>
-            <StarIcon filled={favorite} width={18} height={18} /> {favorite ? 'Nos favoritos' : 'Adicionar aos favoritos'}
+            <StarIcon filled={favorite} width={18} height={18} /> {favorite ? 'Favorito' : 'Adicionar aos favoritos'}
           </button>
         </div>
 
@@ -132,6 +134,16 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
           )}
           {game.platform === 'steam' && pending && (
             <p className="muted small">A Steam não deixa outras apps iniciar atualizações diretamente. "Atualizar agora" põe o jogo em prioridade alta e reinicia a Steam, que começa logo a transferir.</p>
+          )}
+          {missing.length > 0 && (
+            <div className="missing-info">
+              <h4>Porque falta informação</h4>
+              <ul>
+                {missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       </div>

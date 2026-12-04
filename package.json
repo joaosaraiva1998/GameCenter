@@ -70,7 +70,14 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "Game-Hub-Setup-${version}.${ext}",
-      "uninstallDisplayName": "Game Hub"
+      "uninstallDisplayName": "Game Hub",
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "pt_PT",
+        "en_US"
+      ],
+      "displayLanguageSelector": true,
+      "language": "2070"
     }
   }
 }

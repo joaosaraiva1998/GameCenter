@@ -167,3 +167,14 @@ export async function fetchEpicLatestVersions(): Promise<Map<string, string> | u
   const assets = await getJson<{ appName: string; buildVersion: string }[]>(ASSETS, t.accessToken);
   return new Map(assets.map((a) => [a.appName, a.buildVersion]));
 }
+
+/** Minutes played per appName, from the Epic account (what the launcher shows in the library). */
+export async function fetchEpicPlaytime(): Promise<Map<string, number> | undefined> {
+  const t = await validToken();
+  if (!t) return undefined;
+  const list = await getJson<{ artifactId: string; totalTime: number }[]>(
+    `https://library-service.live.use1a.on.epicgames.com/library/api/public/playtime/account/${encodeURIComponent(t.accountId)}/all`,
+    t.accessToken
+  );
+  return new Map(list.filter((p) => p.artifactId && p.totalTime > 0).map((p) => [p.artifactId, Math.round(p.totalTime / 60)]));
+}

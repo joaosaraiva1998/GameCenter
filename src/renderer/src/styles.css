@@ -450,3 +450,6 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .xbox-played { margin-top: 6px; align-items: flex-start; gap: 8px; }
 /* Wide pictures (logos) in tall boxes: whole and centred on a dark background, not cropped */
 img.fit { object-fit: contain !important; object-position: center !important; background: #0b0d12; }
+.missing-info { margin-top: 18px; padding-top: 12px; border-top: 1px solid #23262d; color: var(--muted); font-size: 12.5px; }
+.missing-info h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+.missing-info ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }

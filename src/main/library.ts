@@ -14,6 +14,7 @@ import { scanManual } from './scanners/manual';
 import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
 import { getSteamApiKey, getToken, setSteamApiKey } from './accounts/store';
+import { dirSize } from './util/dirSize';
 import { applyMeta, lookup, MetaCache, needsLookup, normalizeTitle } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
@@ -161,11 +162,40 @@ export function scanAll(): Promise<LibrarySnapshot> {
     latest = snap;
     await writeJson('library.json', snap);
     void enrich(snap, meta);
+    void fillSizes();
     return snap;
   })().finally(() => {
     scanning = null;
   });
   return scanning;
+}
+
+let sizing = false;
+
+/** Measures the install folder of games whose launcher doesn't record their size (e.g. Epic after a repair). */
+async function fillSizes(): Promise<void> {
+  if (sizing) return;
+  sizing = true;
+  try {
+    const done = new Set<string>();
+    for (;;) {
+      const g = latest?.results
+        .flatMap((r) => r.games)
+        .find((x) => x.installed && x.installPath && x.sizeBytes === undefined && x.platform !== 'xbox' && !done.has(x.id));
+      if (!g) break;
+      done.add(g.id);
+      const bytes = await dirSize(g.installPath!);
+      if (!bytes || !latest) continue;
+      for (const r of latest.results) for (const x of r.games) if (x.id === g.id) x.sizeBytes = bytes;
+      await writeJson('library.json', latest);
+      const now = latest;
+      listeners.forEach((l) => l(now));
+    }
+  } catch (e) {
+    console.error('[tamanho]', e);
+  } finally {
+    sizing = false;
+  }
 }
 
 type Listener = (s: LibrarySnapshot) => void;

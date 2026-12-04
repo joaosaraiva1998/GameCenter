@@ -31,7 +31,7 @@ export function Hero({ game, favorite, onRun, onToggleFavorite }: Props) {
           </button>
           <button className={`btn-ghost big ${favorite ? 'fav-on' : ''}`} onClick={onToggleFavorite}>
             <StarIcon filled={favorite} width={18} height={18} />
-            {favorite ? 'Nos favoritos' : 'Adicionar aos favoritos'}
+            {favorite ? 'Favorito' : 'Adicionar aos favoritos'}
           </button>
         </div>
       </div>

@@ -2,7 +2,7 @@ import { session } from 'electron';
 import { AccountsStatus, ScanResult } from '../../shared/types';
 import { applyEpicVersions, mergeOnline } from './merge';
 import { detectSteamId } from '../scanners/steam';
-import { EPIC_BROWSER_LOGIN, epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, loginEpic, loginEpicWithCode, logoutEpic } from './epic';
+import { EPIC_BROWSER_LOGIN, epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, fetchEpicPlaytime, loginEpic, loginEpicWithCode, logoutEpic } from './epic';
 import { fetchGogLibrary, GOG_BROWSER_LOGIN, gogAccount, loginGog, loginGogWithCode, logoutGog } from './gog';
 import { fetchXboxLibrary, loginXbox, loginXboxWithCode, logoutXbox, XBOX_BROWSER_LOGIN, xboxAccount } from './xbox';
 import type { AccountId } from './store';
@@ -55,6 +55,12 @@ export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {
         if (latest) out = applyEpicVersions(out, latest);
       } catch (e) {
         console.error('[accounts] não consegui ver as versões da Epic', e);
+      }
+      try {
+        const played = await fetchEpicPlaytime();
+        if (played) out = { ...out, games: out.games.map((g) => (played.has(g.platformGameId) ? { ...g, playtimeMinutes: played.get(g.platformGameId) } : g)) };
+      } catch (e) {
+        console.error('[accounts] não consegui ver o tempo de jogo da Epic', e);
       }
     }
     return out;
