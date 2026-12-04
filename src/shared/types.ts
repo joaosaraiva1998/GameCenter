@@ -126,9 +126,13 @@ export interface LibrarySnapshot {
   results: ScanResult[];
 }
 
+/** Platforms with a browser login in Contas */
+export type OnlineAccountId = 'epic' | 'gog' | 'xbox';
+
 export interface AccountsStatus {
   epic?: { displayName: string };
   gog?: { displayName: string };
+  xbox?: { displayName: string };
   /** SteamID found in the local Steam client, if any */
   steamDetectedId?: string;
 }
@@ -143,12 +147,12 @@ export interface GameCenterApi {
   run(action: Action): Promise<{ ok: boolean; error?: string }>;
   pickExe(): Promise<string | null>;
   accounts(): Promise<AccountsStatus>;
-  connectAccount(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
+  connectAccount(id: OnlineAccountId): Promise<{ ok: boolean; error?: string }>;
   /** Opens the platform's login page in the default browser */
-  openBrowserLogin(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string; url?: string }>;
+  openBrowserLogin(id: OnlineAccountId): Promise<{ ok: boolean; error?: string; url?: string }>;
   /** Finishes a browser login with the code (or page text/address) the user pasted */
-  submitLoginCode(id: 'epic' | 'gog', text: string): Promise<{ ok: boolean; error?: string }>;
-  disconnectAccount(id: 'epic' | 'gog'): Promise<void>;
+  submitLoginCode(id: OnlineAccountId, text: string): Promise<{ ok: boolean; error?: string }>;
+  disconnectAccount(id: OnlineAccountId): Promise<void>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
   /** Starts pending Steam updates now (all, or the given app ids). Restarts Steam. */
   steamKeepUpdated(appIds?: string[]): Promise<{ ok: boolean; changed: number; error?: string }>;

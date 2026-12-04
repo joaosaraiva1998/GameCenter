@@ -147,6 +147,8 @@ export interface LauncherInstalled {
   InstallLocation: string;
   NamespaceId?: string;
   ItemId?: string;
+  /** Installed build, compared with the latest one when the Epic account is connected */
+  AppVersion?: string;
 }
 
 /** "Cyberpunk2077" → "Cyberpunk 2077", "AlanWake2" → "Alan Wake 2" */
@@ -189,7 +191,7 @@ export function epicGameFromInstalled(e: LauncherInstalled): Game {
     titleGuessed: true,
     installed: true,
     installPath: e.InstallLocation,
-    update: { status: 'unknown' },
+    update: { status: 'unknown', installedVersion: e.AppVersion },
     updateAction: launch,
     launch,
     install: { kind: 'url', url: epicUrl(ns, item, e.AppName, 'install') }
@@ -251,7 +253,7 @@ export async function scanEpic(): Promise<ScanResult> {
     const g = games.get(e.AppName);
     if (g?.installed || !(await exists(e.InstallLocation))) continue;
     const fixed: Game = g
-      ? { ...g, installed: true, installPath: e.InstallLocation, update: { status: 'unknown' }, updateAction: g.launch }
+      ? { ...g, installed: true, installPath: e.InstallLocation, update: { status: 'unknown', installedVersion: e.AppVersion }, updateAction: g.launch }
       : epicGameFromInstalled(e);
     await resolveGameExe(fixed);
     games.set(e.AppName, fixed);

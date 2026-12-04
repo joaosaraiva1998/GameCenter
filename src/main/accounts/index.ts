@@ -4,37 +4,47 @@ import { applyEpicVersions, mergeOnline } from './merge';
 import { detectSteamId } from '../scanners/steam';
 import { EPIC_BROWSER_LOGIN, epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, loginEpic, loginEpicWithCode, logoutEpic } from './epic';
 import { fetchGogLibrary, GOG_BROWSER_LOGIN, gogAccount, loginGog, loginGogWithCode, logoutGog } from './gog';
+import { fetchXboxLibrary, loginXbox, loginXboxWithCode, logoutXbox, XBOX_BROWSER_LOGIN, xboxAccount } from './xbox';
+import type { AccountId } from './store';
 
 export { loginSteam } from './steam';
 
 export async function accountsStatus(): Promise<AccountsStatus> {
-  return { epic: await epicAccount(), gog: await gogAccount(), steamDetectedId: await detectSteamId() };
+  return { epic: await epicAccount(), gog: await gogAccount(), xbox: await xboxAccount(), steamDetectedId: await detectSteamId() };
 }
 
-export async function connect(id: 'epic' | 'gog'): Promise<void> {
-  await (id === 'epic' ? loginEpic() : loginGog());
+const ACCOUNTS = {
+  epic: { login: loginEpic, url: EPIC_BROWSER_LOGIN, withCode: loginEpicWithCode, logout: logoutEpic },
+  gog: { login: loginGog, url: GOG_BROWSER_LOGIN, withCode: loginGogWithCode, logout: logoutGog },
+  xbox: { login: loginXbox, url: XBOX_BROWSER_LOGIN, withCode: loginXboxWithCode, logout: logoutXbox }
+} satisfies Record<AccountId, unknown>;
+
+export const isAccountId = (id: unknown): id is AccountId => typeof id === 'string' && Object.hasOwn(ACCOUNTS, id);
+
+export async function connect(id: AccountId): Promise<void> {
+  await ACCOUNTS[id].login();
 }
 
-export const browserLoginUrl = (id: 'epic' | 'gog') => (id === 'epic' ? EPIC_BROWSER_LOGIN : GOG_BROWSER_LOGIN);
+export const browserLoginUrl = (id: AccountId) => ACCOUNTS[id].url;
 
-export async function connectWithCode(id: 'epic' | 'gog', text: string): Promise<void> {
-  await (id === 'epic' ? loginEpicWithCode(text) : loginGogWithCode(text));
+export async function connectWithCode(id: AccountId, text: string): Promise<void> {
+  await ACCOUNTS[id].withCode(text);
 }
 
-export async function disconnect(id: 'epic' | 'gog'): Promise<void> {
-  await (id === 'epic' ? logoutEpic() : logoutGog());
+export async function disconnect(id: AccountId): Promise<void> {
+  await ACCOUNTS[id].logout();
   await clearLoginData(id);
 }
 
 /** Wipes anything the login pages may have stored (also from older versions that kept it on disk). */
-export async function clearLoginData(id: 'epic' | 'gog'): Promise<void> {
+export async function clearLoginData(id: AccountId): Promise<void> {
   const s = session.fromPartition(`${id}-login`);
   await s.clearStorageData().catch(() => undefined);
   await s.clearCache().catch(() => undefined);
 }
 
 export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {
-  const fetcher = r.platform === 'epic' ? fetchEpicLibrary : r.platform === 'gog' ? fetchGogLibrary : undefined;
+  const fetcher = { epic: fetchEpicLibrary, gog: fetchGogLibrary, xbox: fetchXboxLibrary }[r.platform as AccountId] as (() => Promise<import('../../shared/types').Game[] | undefined>) | undefined;
   if (!fetcher) return r;
   try {
     const online = await fetcher();

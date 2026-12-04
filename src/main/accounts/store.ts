@@ -12,7 +12,7 @@ export interface Token {
   displayName: string;
 }
 
-export type AccountId = 'epic' | 'gog';
+export type AccountId = 'epic' | 'gog' | 'xbox';
 /** Everything secret lives here, never in settings.json: OAuth tokens and the Steam Web API key. */
 type Store = Partial<Record<AccountId, Token>> & { steamApiKey?: string };
 let memoryOnly: Store | undefined;

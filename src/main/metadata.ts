@@ -14,6 +14,10 @@ export interface Meta {
   fetchedAt: number;
   ok: boolean;
   error?: string;
+  /** Where the artwork came from when the game isn't on Steam */
+  source?: 'wikipedia';
+  /** Wikipedia was also tried (for failed lookups) */
+  wikiTried?: boolean;
 }
 
 export type MetaCache = Record<string, Meta>;
@@ -71,7 +75,50 @@ export function needsLookup(g: Game, m: Meta | undefined, now = Date.now()): boo
   if (g.platform === 'manual' && !g.title) return false;
   if (!m) return true;
   if (!m.ok && !m.error) return true; // failed before the search was improved
+  if (!m.ok && m.error === NO_STEAM_MATCH && !m.wikiTried) return true; // before the Wikipedia fallback
   return now - m.fetchedAt > (m.ok ? REFRESH_MS : RETRY_MS);
+}
+
+const NO_STEAM_MATCH = 'sem correspondência na loja Steam';
+
+interface WikiPage {
+  index: number;
+  title: string;
+  original?: { source: string };
+  pageprops?: { 'wikibase-shortdesc'?: string };
+}
+
+/** The Wikipedia article for the game, if one of the search results really is it. */
+export function pickWikiPage(title: string, pages: WikiPage[]): string | undefined {
+  const want = normalizeTitle(searchTerm(title));
+  if (!want) return undefined;
+  const sorted = [...pages].sort((a, b) => a.index - b.index);
+  const hit = sorted.find((p) => {
+    const desc = p.pageprops?.['wikibase-shortdesc'] ?? '';
+    if (!/video game|jogo/i.test(desc) || !p.original?.source) return false;
+    const name = normalizeTitle(p.title.replace(/\s*\((\d{4} )?video game\)$/i, ''));
+    return name === want || name.startsWith(want + ' ');
+  });
+  // SVG logos don't fit a cover tile
+  return hit && !/\.svg$/i.test(hit.original!.source) ? hit.original!.source : undefined;
+}
+
+/** Cover art from Wikipedia, for games that aren't sold on Steam (Battle.net, Hytale…). */
+async function wikiCover(title: string): Promise<string | undefined> {
+  const q = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    generator: 'search',
+    gsrsearch: `${searchTerm(title)} video game`,
+    gsrlimit: '5',
+    prop: 'pageimages|pageprops',
+    piprop: 'original',
+    ppprop: 'wikibase-shortdesc'
+  });
+  const res = await fetch(`https://en.wikipedia.org/w/api.php?${q}`, { headers: { 'User-Agent': 'GameHub/1.0 (desktop game library)' } });
+  if (!res.ok) return undefined;
+  const j = (await res.json()) as { query?: { pages?: Record<string, WikiPage> } };
+  return pickWikiPage(title, Object.values(j.query?.pages ?? {}));
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -130,7 +177,11 @@ export async function lookup(g: Game): Promise<Meta> {
   const now = Date.now();
   try {
     const appId = g.platform === 'steam' ? g.platformGameId : await searchStore(g.title);
-    if (!appId) return { fetchedAt: now, ok: false, error: 'sem correspondência na loja Steam' };
+    if (!appId) {
+      const cover = await wikiCover(g.title).catch(() => undefined);
+      if (cover) return { cover, source: 'wikipedia', fetchedAt: now, ok: true };
+      return { fetchedAt: now, ok: false, error: NO_STEAM_MATCH, wikiTried: true };
+    }
     const [details, assets] = await Promise.all([appDetails(appId), storeAssets(appId).catch(() => ({}) as { cover?: string; hero?: string })]);
     return { steamAppId: appId, genres: details?.genres, header: details?.header, ...assets, fetchedAt: now, ok: !!details };
   } catch (e) {

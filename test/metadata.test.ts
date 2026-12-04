@@ -86,3 +86,28 @@ describe('old failures', () => {
     expect(needsLookup({ id: 'e', platform: 'epic', platformGameId: 'e', title: 'E', installed: false }, { fetchedAt: Date.now(), ok: false })).toBe(true);
   });
 });
+
+import { pickWikiPage } from '../src/main/metadata';
+
+describe('Wikipedia covers for games not on Steam', () => {
+  const page = (index: number, title: string, desc: string, src = `https://upload.wikimedia.org/${index}.jpg`) => ({
+    index,
+    title,
+    original: { source: src },
+    pageprops: { 'wikibase-shortdesc': desc }
+  });
+  it('picks the article that is the game', () => {
+    const pages = [page(2, 'Diablo III', '2012 video game'), page(1, 'Diablo (series)', 'Video game series'), page(3, 'Diablo IV', '2023 video game')];
+    expect(pickWikiPage('Diablo III', pages)).toBe('https://upload.wikimedia.org/2.jpg');
+    expect(pickWikiPage('Hytale', [page(1, 'Hytale', 'Upcoming video game')])).toBe('https://upload.wikimedia.org/1.jpg');
+  });
+  it('ignores other articles and SVG logos', () => {
+    expect(pickWikiPage('Skate', [page(1, 'Skateboarding', 'Action sport')])).toBeUndefined();
+    expect(pickWikiPage('Hytale', [page(1, 'Hytale', 'Video game', 'https://upload.wikimedia.org/logo.svg')])).toBeUndefined();
+  });
+  it('retries games that only failed on the Steam store', () => {
+    const g = { id: 'battlenet:D3', platform: 'battlenet', platformGameId: 'D3', title: 'Diablo III', installed: true } as const;
+    expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam' })).toBe(true);
+    expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam', wikiTried: true })).toBe(false);
+  });
+});

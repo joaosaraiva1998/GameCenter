@@ -11,7 +11,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
-import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, loginSteam } from './accounts';
+import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
 
 const errorResult = (e: unknown) => {
   console.error('[accounts]', e);
@@ -25,6 +25,7 @@ const ALLOWED_PROTOCOLS = [
   'uplay:',
   'origin2:',
   'battlenet:',
+  'ms-windows-store:',
   'https:'
 ];
 
@@ -145,7 +146,7 @@ app.whenReady().then(() => {
   // Older versions kept the login pages' cookies and caches on disk; logins now use
   // in-memory sessions and the (encrypted) tokens are all we keep. Delete the old
   // folders before anything opens them.
-  for (const p of ['epic-login', 'gog-login', 'steam-login'])
+  for (const p of ['epic-login', 'gog-login', 'steam-login', 'xbox-login'])
     void rm(path.join(app.getPath('userData'), 'Partitions', p), { recursive: true, force: true }).catch((e) =>
       console.error('[accounts] não consegui apagar a pasta de login antiga', p, e)
     );
@@ -169,13 +170,13 @@ app.whenReady().then(() => {
     return r.canceled ? null : r.filePaths[0];
   });
   ipcMain.handle('accounts:status', () => accountsStatus());
-  ipcMain.handle('accounts:connect', (_e, id: 'epic' | 'gog') =>
-    connect(id).then(() => ({ ok: true }), errorResult)
-  );
-  const accountId = (id: unknown): 'epic' | 'gog' => {
-    if (id !== 'epic' && id !== 'gog') throw new Error('Conta desconhecida');
+  const accountId = (id: unknown) => {
+    if (!isAccountId(id)) throw new Error('Conta desconhecida');
     return id;
   };
+  ipcMain.handle('accounts:connect', (_e, id: unknown) =>
+    Promise.resolve().then(() => connect(accountId(id))).then(() => ({ ok: true }), errorResult)
+  );
   ipcMain.handle('accounts:openBrowserLogin', (_e, id: unknown) => {
     const url = browserLoginUrl(accountId(id));
     return shell.openExternal(url).then(() => ({ ok: true, url }), (e) => ({ ...errorResult(e), url }));

@@ -13,7 +13,7 @@ import { scanBattlenet } from './scanners/battlenet';
 import { scanManual } from './scanners/manual';
 import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
-import { getSteamApiKey, setSteamApiKey } from './accounts/store';
+import { getSteamApiKey, getToken, setSteamApiKey } from './accounts/store';
 import { applyMeta, lookup, MetaCache, needsLookup } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
@@ -87,6 +87,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
     );
     // Local-only platforms show their games only after the user links them
     const linked = new Set(settings.linkedPlatforms ?? []);
+    if (await getToken('xbox')) linked.add('xbox'); // signed in to the Xbox account in Contas
     for (const [i, r] of results.entries()) {
       if (!LOCAL_PLATFORMS.includes(r.platform) || linked.has(r.platform) || !r.ok || r.notFound) continue;
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };

@@ -68,3 +68,20 @@ describe('updates filter', () => {
     expect(applyFilters(games, { ...DEFAULT_FILTERS, status: 'updates' }, new Set(), new Set()).map((g) => g.platformGameId)).toEqual(['1']);
   });
 });
+
+import { updateLabel } from '../src/renderer/src/updates';
+import { epicGameFromInstalled } from '../src/main/scanners/epic';
+
+describe('update labels without data', () => {
+  const g = (platform: string, status?: string) =>
+    ({ id: 'x', platform, platformGameId: 'x', title: 'x', installed: true, update: status ? { status } : undefined }) as never;
+  it('says which launcher updates the game instead of "unknown"', () => {
+    expect(updateLabel(g('battlenet'))).toBe('Automáticas na Battle.net');
+    expect(updateLabel(g('ea', 'unknown'))).toBe('Automáticas na EA app');
+    expect(updateLabel(g('epic', 'unknown'))).toBe('Vê no launcher da Epic');
+  });
+  it('Epic installs from LauncherInstalled.dat keep their version, so it can be compared', () => {
+    const e = epicGameFromInstalled({ AppName: 'Ginger', InstallLocation: 'C:\\Games\\Cyberpunk2077', AppVersion: '2.3.1' });
+    expect(e.update?.installedVersion).toBe('2.3.1');
+  });
+});

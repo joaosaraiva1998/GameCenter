@@ -1,4 +1,13 @@
-import { Game } from '../../shared/types';
+import { Game, PlatformId } from '../../shared/types';
+
+/** Launchers that keep their games updated by themselves and don't tell other apps. */
+const AUTO_UPDATING: Partial<Record<PlatformId, string>> = {
+  ea: 'Automáticas na EA app',
+  battlenet: 'Automáticas na Battle.net',
+  ubisoft: 'Automáticas no Ubisoft Connect',
+  xbox: 'Automáticas na Microsoft Store',
+  other: 'Automáticas no launcher do jogo'
+};
 
 export const hasPendingUpdate = (g: Game) =>
   g.installed && (g.update?.status === 'available' || g.update?.status === 'downloading' || g.update?.status === 'paused');
@@ -14,6 +23,8 @@ export function updateLabel(g: Game): string {
     case 'upToDate':
       return 'Atualizado';
     default:
-      return 'Estado desconhecido';
+      if (AUTO_UPDATING[g.platform]) return AUTO_UPDATING[g.platform]!;
+      if (g.platform === 'epic') return 'Vê no launcher da Epic';
+      return 'Sem informação do launcher';
   }
 }

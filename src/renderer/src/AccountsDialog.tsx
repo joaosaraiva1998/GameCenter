@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccountsStatus, PlatformId, ScanResult, Settings } from '../../shared/types';
+import { AccountsStatus, OnlineAccountId, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
   settings: Settings;
@@ -10,10 +10,9 @@ interface Props {
   onChanged(next?: Settings): void;
 }
 
-type Busy = null | 'epic' | 'gog' | 'steam';
+type Busy = null | OnlineAccountId | 'steam';
 
 const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
-  { id: 'xbox', name: 'Xbox / Microsoft Store' },
   { id: 'ea', name: 'EA app' },
   { id: 'ubisoft', name: 'Ubisoft Connect' },
   { id: 'battlenet', name: 'Battle.net' },
@@ -45,7 +44,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     refresh();
   }, []);
 
-  const connect = async (id: 'epic' | 'gog') => {
+  const connect = async (id: OnlineAccountId) => {
     setBusy(id);
     setError(null);
     const r = await window.gameCenter.connectAccount(id);
@@ -58,10 +57,13 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setChanged(true);
   };
 
-  const disconnect = async (id: 'epic' | 'gog') => {
+  const disconnect = async (id: OnlineAccountId) => {
     if (!window.confirm('Desligar esta conta? A sessão é apagada deste PC e terminada na plataforma. Para voltar a ligar, tens de fazer login outra vez.')) return;
     await window.gameCenter.disconnectAccount(id);
     await refresh();
+    // Xbox games are shown because of the account: unlink them too
+    if (id === 'xbox' && settings.linkedPlatforms?.includes('xbox'))
+      return onChanged({ ...settings, linkedPlatforms: settings.linkedPlatforms.filter((p) => p !== 'xbox') });
     setChanged(true);
   };
 
@@ -116,7 +118,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   // Browser login: open the page, then the user pastes the code shown at the end
-  const [pasting, setPasting] = useState<null | 'epic' | 'gog'>(null);
+  const [pasting, setPasting] = useState<null | OnlineAccountId>(null);
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copyLink = async () => {
@@ -126,7 +128,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setTimeout(() => setCopied(false), 2000);
   };
   const [code, setCode] = useState('');
-  const openBrowser = async (id: 'epic' | 'gog') => {
+  const openBrowser = async (id: OnlineAccountId) => {
     setError(null);
     setCode('');
     const r = await window.gameCenter.openBrowserLogin(id);
@@ -134,7 +136,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     if (!r.ok) setError('Não consegui abrir o navegador. Usa "Copiar link" e abre-o tu.');
     setPasting(id);
   };
-  const submitCode = async (id: 'epic' | 'gog') => {
+  const submitCode = async (id: OnlineAccountId) => {
     setBusy(id);
     setError(null);
     const r = await window.gameCenter.submitLoginCode(id, code);
@@ -147,12 +149,13 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   const HELP = {
-    epic: 'Abri o login da Epic no teu navegador. Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
-    gog: 'Abri o login do GOG no teu navegador. Depois de entrares, a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por embed.gog.com/on_login_success) e cola aqui.'
+    epic: 'Abri o login da Epic no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
+    xbox: 'Abri o login da Microsoft no teu navegador (se não o vês, está na barra de tarefas). Entra com a conta da Xbox. No fim a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por login.live.com/oauth20_desktop.srf) e cola aqui. Nota: a Xbox só mostra os jogos que já jogaste pelo menos uma vez.',
+    gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por embed.gog.com/on_login_success) e cola aqui.'
   };
 
   // Plain function (not a component) so the rows are not remounted on every render
-  const accountRow = (id: 'epic' | 'gog', name: string) => {
+  const accountRow = (id: OnlineAccountId, name: string) => {
     const acc = status[id];
     return (
       <div className="account">
@@ -272,10 +275,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
         {accountRow('epic', 'Epic Games')}
         {accountRow('gog', 'GOG')}
+        {accountRow('xbox', 'Xbox / Microsoft Store')}
 
         <h3>Ligadas pelo PC</h3>
         <p className="muted small">
-          Estas plataformas não deixam outras apps entrar na conta nem ler a biblioteca online. Ao ligar, mostro os jogos
+          A EA, a Ubisoft e a Battle.net não deixam outras apps entrar na conta nem ler a biblioteca online. Ao ligar, mostro os jogos
           que tens instalados pelo launcher delas neste PC; nada sai do teu PC.
         </p>
         {LOCAL_ONLY.map((p) => {

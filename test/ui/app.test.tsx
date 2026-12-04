@@ -216,6 +216,19 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
   });
 
+  it('connects Xbox through the Microsoft page and a pasted address', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const xboxRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Xbox'))!;
+    fireEvent.click(within(xboxRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('xbox'));
+    const box = await screen.findByPlaceholderText('Cola aqui');
+    fireEvent.change(box, { target: { value: 'https://login.live.com/oauth20_desktop.srf?code=M.C1' } });
+    fireEvent.click(screen.getByText('Concluir'));
+    await waitFor(() => expect(mock.api.submitLoginCode).toHaveBeenCalledWith('xbox', 'https://login.live.com/oauth20_desktop.srf?code=M.C1'));
+  });
+
   it('platforms without login can be linked and unlinked by the user', async () => {
     mock = installMockApi(undefined, {}, [
       { platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } },
