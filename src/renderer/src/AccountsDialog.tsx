@@ -156,8 +156,8 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
   const HELP = {
     epic: 'Abri o login da Epic no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
-    xbox: 'Abri o login da Microsoft no teu navegador (se não o vês, está na barra de tarefas). Entra com a conta da Xbox. No fim a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por login.live.com/oauth20_desktop.srf) e cola aqui. Nota: a Xbox só mostra os jogos que já jogaste pelo menos uma vez.',
-    gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por embed.gog.com/on_login_success) e cola aqui.'
+    xbox: 'Abri o login da Microsoft no teu navegador (se não o vês, está na barra de tarefas). Entra com a conta da Xbox. No fim a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço todo (começa por login.live.com/oauth20_desktop.srf) e cola aqui. Nota: a Xbox só mostra os jogos que já jogaste pelo menos uma vez.',
+    gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço todo (começa por embed.gog.com/on_login_success) e cola aqui.'
   };
 
   // Plain function (not a component) so the rows are not remounted on every render
