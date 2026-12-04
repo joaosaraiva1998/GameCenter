@@ -364,8 +364,6 @@ for (const [name, p] of [['EA app', 'ea'], ['Battle.net', 'battlenet']]) {
   const t = (await rowText(name)) ?? '';
   ok(`Contas: ${name} status shows ${n} installed`, n === 0 || t.includes(`${n} jogo`), t);
 }
-// keys never on screen: the Steam key field is a password box and shows no value
-ok('Contas: Steam key field is hidden and empty', await ev(`(() => { const i = __t.qa('.overlay input').find((x) => x.closest('label')?.textContent.includes('Web API key')); return !!i && i.type === 'password' && i.value === ''; })()`));
 ok('Contas: page text has no key-like strings', await ev(`!/[A-F0-9]{32}/.test(__t.q('.overlay').innerText)`));
 // browser login (recorded: no browser opens, no code is exchanged)
 const epicBtn = `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === 'Epic Games')?.querySelector('button.primary')`;
@@ -404,24 +402,38 @@ ok('Desligar: confirming disconnects that account only', a.length === 1 && a[0].
 await fakeAccounts(null);
 await closeContas();
 
-// Desligar Steam: save a fake key in the copy, then remove key + SteamID
-const keyInput = `__t.qa('.overlay input').find((x) => x.closest('label')?.textContent.includes('Web API key'))`;
+// Steam follows the Epic layout: one button on the right; sign-in (recorded) then paste the key
+const steamRow = `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === 'Steam')`;
+const steamBtn = `(${steamRow})?.querySelector(':scope > button')`;
 await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
-await ev(`__t.type(${keyInput}, '00000000000000000000000000000000'); true`); await sleep(150);
+ok('Steam row: one button on the right, like Epic', await ev(`(${steamRow})?.querySelectorAll(':scope > button').length === 1 && (${steamBtn}).textContent.includes('Entrar no navegador')`), await rowText('Steam'));
+ok('Steam row: no key field before signing in', await ev(`!(${steamRow}).querySelector('input')`));
+await actions();
+await ev(`(${steamBtn}).click(); true`); await sleep(600);
+a = await actions();
+ok('Steam: "Entrar no navegador" asks for the Steam browser sign-in', a.length === 1 && a[0].kind === 'steamLogin', JSON.stringify(a));
+const steamKey = `(${steamRow})?.querySelector('.paste-code input')`;
+ok('Steam: key box is a password field and empty', await ev(`(${steamKey})?.type === 'password' && (${steamKey}).value === ''`));
+await ev(`__t.type(${steamKey}, '00000000000000000000000000000000'); true`); await sleep(150);
 await saves();
-await closeContas();
+await ev(`__t.click([...(${steamRow}).querySelectorAll('.paste-code button')].find((b) => b.textContent.includes('Concluir')))`); await sleep(800);
 let sv = await saves();
-ok('Steam: a typed key is saved (value never recorded)', sv.some((x) => x.steamApiKey === 'set'), JSON.stringify(sv));
+ok('Steam: the pasted key is saved (value never recorded)', sv.some((x) => x.steamApiKey === 'set' && x.steamId === 'set'), JSON.stringify(sv));
+await closeContas();
 let st2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
-ok('Steam: settings only say a key exists (no key in settings)', st2.hasSteamApiKey === true && !('steamApiKey' in st2 && st2.steamApiKey), `hasSteamApiKey=${st2.hasSteamApiKey}`);
+ok('Steam: settings only say a key exists (no key in settings)', st2.hasSteamApiKey === true && !st2.steamApiKey, `hasSteamApiKey=${st2.hasSteamApiKey}`);
 await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
-ok('Steam: "Desligar Steam" shown when connected', await ev(`!!__t.byText('.overlay button', 'Desligar Steam')`));
-await ev(`__t.click(__t.byText('.overlay button', 'Desligar Steam'))`); await sleep(200);
+ok('Steam: connected row says "Ligado como …" with "Desligar" on the right', await ev(`(${steamRow}).innerText.includes('Ligado como') && (${steamBtn})?.textContent.trim() === 'Desligar'`), (await rowText('Steam'))?.replace(/\d{17}/, '<SteamID>'));
+ok('Steam: no "Desligar Steam" text any more', await ev(`!__t.byText('.overlay button', 'Desligar Steam')`));
+await ev(`(() => { window.__confirmText = null; window.confirm = (t) => { window.__confirmText = t; return false; }; (${steamBtn}).click(); return true; })()`); await sleep(400);
+sv = await saves();
+ok('Steam Desligar asks for confirmation; cancel keeps it', !!(await ev(`window.__confirmText`)) && sv.length === 0, await ev(`window.__confirmText`));
+await ev(`(() => { window.confirm = () => true; (${steamBtn}).click(); return true; })()`); await sleep(800);
 await closeContas();
 sv = await saves();
-ok('Desligar Steam sends steamApiKey "" and steamId ""', sv.some((x) => x.steamApiKey === 'empty' && x.steamId === 'empty'), JSON.stringify(sv));
+ok('Steam Desligar sends steamApiKey "" and steamId ""', sv.some((x) => x.steamApiKey === 'empty' && x.steamId === 'empty'), JSON.stringify(sv));
 st2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
-ok('Desligar Steam: key and SteamID gone', !st2.hasSteamApiKey && !st2.steamId, `hasSteamApiKey=${st2.hasSteamApiKey} steamId=${st2.steamId ? 'set' : 'empty'}`);
+ok('Steam Desligar: key and SteamID gone', !st2.hasSteamApiKey && !st2.steamId, `hasSteamApiKey=${st2.hasSteamApiKey} steamId=${st2.steamId ? 'set' : 'empty'}`);
 
 // EA / Battle.net games found on the PC launch through their own launcher (recorded)
 for (const [p, prefix] of [['ea', 'origin2://'], ['battlenet', 'battlenet://']]) {
