@@ -383,10 +383,17 @@ for (const [name, p] of LAUNCHERS) {
 }
 // confirm the ones that have a session
 for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
-  await ev(`[...(${rowSel(name)}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar').click(); true`); await sleep(600);
-  await ev(`[...(${rowSel(name)}).querySelectorAll('.paste-code button')].find((b) => b.textContent.includes('Ligar esta conta')).click(); true`); await sleep(500);
+  // the dialog re-renders while the previous link rescans: wait for each button before clicking
+  const ligar = `[...(${rowSel(name)})?.querySelectorAll('button') ?? []].find((b) => b.textContent.trim() === 'Ligar' && !b.disabled)`;
+  await wait(`!!(${ligar})`, 15000);
+  await ev(`(${ligar}).click(); true`);
+  const confirmBtn = `[...(${rowSel(name)})?.querySelectorAll('.paste-code button') ?? []].find((b) => b.textContent.includes('Ligar esta conta'))`;
+  await wait(`!!(${confirmBtn})`, 15000);
+  await ev(`(${confirmBtn}).click(); true`); await sleep(400);
 }
-await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(800);
+// Linking triggers rescans; wait until the library has settled (GH_TEST_SETTLE ms, default 0.8 s)
+await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(Number(process.env.GH_TEST_SETTLE ?? 800));
+await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
 const linkedAfter = await linkedNow();
 const libAfter = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
 for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
@@ -396,6 +403,11 @@ for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
   const rowN = Number(t.match(/(\d+) jogos? instalados?/)?.[1] ?? -1);
   ok(`${name}: row says "Ligado como …" and its games appear in the library`, t.includes('Ligado como') && rowN === n, `${t.replace(/[A-Za-z0-9]@/, '?@')} · ${n} in library`);
 }
+// every installed game of the linked launchers is in the library (e.g. Diablo III after Battle.net)
+for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
+  const titles = libAfter.filter((g) => g.platform === p && g.installed).map((g) => g.title);
+  ok(`${name}: its installed games are listed`, titles.length > 0, titles.join(', ') || 'none');
+}
 // optional screenshot of Contas (GH_TEST_SHOT=path.png)
 if (process.env.GH_TEST_SHOT) { await r.send('Page.enable'); const { writeFileSync } = await import('node:fs'); writeFileSync(process.env.GH_TEST_SHOT, Buffer.from((await r.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
 // Desligar one of them asks and removes its games
@@ -403,7 +415,8 @@ const firstLinked = LAUNCHERS.find(([, p]) => launcherSeen[p]);
 if (firstLinked) {
   const [name, p] = firstLinked;
   await ev(`(() => { window.__confirmText = null; window.confirm = (t) => { window.__confirmText = t; return true; }; [...(${rowSel(name)}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Desligar').click(); return true; })()`); await sleep(600);
-  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(600);
+  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(Number(process.env.GH_TEST_SETTLE ?? 600));
+  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
   const libOff = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
   ok(`${name}: Desligar asks, unlinks and hides its games`, !!(await ev(`window.__confirmText`)) && !(await linkedNow()).includes(p) && libOff.filter((g) => g.platform === p).length === 0, await ev(`window.__confirmText`));
 }
