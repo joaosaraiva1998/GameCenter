@@ -2,6 +2,7 @@ import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { Action, LauncherAccount, LibrarySnapshot, PlatformId } from '../../shared/types';
 import { env, exists, readText } from '../util/fs';
+import { readUninstallEntries } from '../util/registry';
 
 /**
  * EA, Ubisoft, Battle.net and Hytale have no login for other apps. Instead we use the
@@ -26,12 +27,12 @@ export function battlenetAccountName(json: string): string | undefined {
   }
 }
 
-/** user.username from Ubisoft Connect's settings.yaml. */
+/** username from Ubisoft Connect's settings.yaml (in the "user:" or "masters:" block). */
 export function ubisoftUserName(yaml: string): string | undefined {
-  let inUser = false;
+  let block = '';
   for (const line of yaml.split(/\r?\n/)) {
-    if (/^\S/.test(line)) inUser = /^user:\s*$/.test(line);
-    else if (inUser) {
+    if (/^\S/.test(line)) block = line.match(/^(\w+):\s*$/)?.[1] ?? '';
+    else if (block === 'user' || block === 'masters') {
       const m = line.match(/^\s+username:\s*"?([^"\s][^"]*?)"?\s*$/);
       if (m) return m[1].includes('@') ? maskEmail(m[1]) : m[1];
     }
@@ -48,11 +49,17 @@ const LOCAL = () => env('LOCALAPPDATA', '');
 const ROAMING = () => env('APPDATA', '');
 
 async function hytaleAccount(lib: LibrarySnapshot): Promise<boolean> {
-  const dirs = lib.results
+  const dirs: string[] = lib.results
     .filter((r) => r.platform === 'other')
     .flatMap((r) => r.games)
     .filter((g) => /hytale/i.test(g.title) && g.installPath)
     .flatMap((g) => [g.installPath!, path.dirname(g.installPath!)]);
+  // Unlinked platforms have no games in the library, so also look where the registry says it's installed
+  for (const k of await readUninstallEntries().catch(() => [])) {
+    if (!/hytale/i.test(k.values['displayname'] ?? '')) continue;
+    const loc = k.values['installlocation'] || path.dirname((k.values['uninstallstring'] ?? '').replace(/^"([^"]+)".*$/, '$1'));
+    if (loc && loc !== '.') dirs.push(loc, path.dirname(loc), path.dirname(path.dirname(loc)));
+  }
   for (const d of [...dirs, path.join(ROAMING(), 'Hytale'), path.join(LOCAL(), 'Hytale')])
     if (await exists(path.join(d, 'account.dat'))) return true;
   return false;

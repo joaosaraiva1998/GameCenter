@@ -70,6 +70,8 @@ export const getCachedLibrary = () =>
 
 let scanning: Promise<LibrarySnapshot> | null = null;
 let queued: Promise<LibrarySnapshot> | null = null;
+/** The snapshot of the latest scan: metadata from an older scan must not overwrite it */
+let latest: LibrarySnapshot | null = null;
 
 /** Scans every platform. A call during a scan runs one more scan after it, so new settings are never missed. */
 export function scanAll(): Promise<LibrarySnapshot> {
@@ -104,6 +106,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
     const meta = await readJson<MetaCache>('metadata.json', {});
     for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };
+    latest = snap;
     await writeJson('library.json', snap);
     void enrich(snap, meta);
     return snap;
@@ -125,22 +128,31 @@ let enriching = false;
  * Looks up genres and artwork for games not in the metadata cache, one request
  * at a time to stay inside the Steam store's rate limit, and pushes updates.
  */
-async function enrich(snap: LibrarySnapshot, meta: MetaCache): Promise<void> {
-  if (enriching) return;
+async function enrich(_snap: LibrarySnapshot, meta: MetaCache): Promise<void> {
+  if (enriching) return; // the running loop picks up games from newer scans too
   enriching = true;
   try {
-    const todo = snap.results.flatMap((r) => r.games).filter((g) => needsLookup(g, meta[g.id]));
-    // installed games first: they're the ones on screen
-    todo.sort((a, b) => Number(b.installed) - Number(a.installed));
     let changed = 0;
-    for (const g of todo) {
+    const tried = new Set<string>(); // once per game per run, even if the lookup keeps failing
+    for (;;) {
+      // Always work on (and save) the latest scan, never an older snapshot
+      const snap = latest;
+      if (!snap) break;
+      const games = snap.results.flatMap((r) => r.games);
+      const todo = games.filter((g) => !tried.has(g.id) && needsLookup(g, meta[g.id]));
+      if (!todo.length) break;
+      // installed games first: they're the ones on screen
+      const g = todo.sort((a, b) => Number(b.installed) - Number(a.installed))[0];
+      tried.add(g.id);
       meta[g.id] = await lookup(g);
-      applyMeta(g, meta[g.id]);
+      const now = latest ?? snap;
+      for (const r of now.results) for (const x of r.games) if (x.id === g.id) applyMeta(x, meta[g.id]);
       changed++;
-      if (changed % 10 === 0 || changed === todo.length) {
+      const last = !now.results.some((r) => r.games.some((x) => !tried.has(x.id) && needsLookup(x, meta[x.id])));
+      if (changed % 10 === 0 || last) {
         await writeJson('metadata.json', meta);
-        await writeJson('library.json', snap);
-        listeners.forEach((l) => l(snap));
+        await writeJson('library.json', now);
+        listeners.forEach((l) => l(now));
       }
       await new Promise((r) => setTimeout(r, 1200));
     }
