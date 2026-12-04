@@ -144,7 +144,8 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
-      sandbox: false
+      // The preload only talks to the main process over IPC, so it runs sandboxed too
+      sandbox: true
     }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {

@@ -8,7 +8,7 @@ interface Props {
   onSave(s: Settings): void;
 }
 
-const ALL: PlatformId[] = ['steam', 'epic', 'gog', 'xbox', 'ea', 'ubisoft', 'battlenet', 'manual'];
+const ALL: PlatformId[] = ['steam', 'epic', 'gog', 'xbox', 'ea', 'ubisoft', 'battlenet', 'other', 'manual'];
 
 export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
   const [s, setS] = useState<Settings>(settings);
