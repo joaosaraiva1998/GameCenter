@@ -2,15 +2,16 @@ import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, screen, shell } from 'electron';
-import { rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
 import { onLibraryUpdated } from './library';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { Action, LOCAL_PLATFORMS, PlatformId, Settings } from '../shared/types';
-import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
+import { Action, LOCAL_PLATFORMS, PLATFORM_LABELS, PlatformId, Settings } from '../shared/types';
+import { forgetPlatform, getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
 import { isGogSuccessUrl } from './accounts/gog';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
@@ -177,10 +178,18 @@ if (!process.env.GH_GPU) app.disableHardwareAcceleration();
 protocol.registerSchemesAsPrivileged([{ scheme: ART_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 /** Serves Steam's locally cached artwork as ghimg://steam/<appid>/<kind>. */
+const coversDir = () => path.join(app.getPath('userData'), 'covers');
+
 function registerArtProtocol(): void {
   protocol.handle(ART_SCHEME, async (req) => {
     const u = new URL(req.url);
     const [appId, kind] = u.pathname.replace(/^\//, '').split('/');
+    if (u.hostname === 'custom') {
+      // Pictures the user picked: only plain file names inside the covers folder
+      const name = path.basename(decodeURIComponent(u.pathname));
+      const f = path.join(coversDir(), name);
+      return /^[\w-]+\.(png|jpe?g|webp|gif|bmp)$/i.test(name) && existsSync(f) ? net.fetch(pathToFileURL(f).toString()) : new Response('not found', { status: 404 });
+    }
     const file = u.hostname === 'steam' ? await findSteamArt(appId, kind as ArtKind) : undefined;
     if (!file) return new Response('not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
@@ -247,6 +256,24 @@ app.whenReady().then(() => {
     if (id !== 'gog') return null;
     const t = (await clipboard.readText()).trim();
     return isGogSuccessUrl(t) ? t : null;
+  });
+  ipcMain.handle('platform:forget', (_e, id: unknown) => {
+    if (typeof id !== 'string' || !(id in PLATFORM_LABELS) || id === 'manual') throw new Error('Plataforma desconhecida');
+    return forgetPlatform(id as PlatformId);
+  });
+  ipcMain.handle('dialog:pickImage', async () => {
+    const r = await dialog.showOpenDialog({
+      title: 'Escolhe uma imagem para a capa',
+      properties: ['openFile'],
+      filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    // A copy inside the app's data folder, so the cover still works if the original is moved
+    const src = r.filePaths[0];
+    const name = `${randomUUID()}${path.extname(src).toLowerCase()}`;
+    await mkdir(coversDir(), { recursive: true });
+    await copyFile(src, path.join(coversDir(), name));
+    return `${ART_SCHEME}://custom/${name}`;
   });
   ipcMain.handle('accounts:launcher', async (_e, id: unknown) =>
     LOCAL_PLATFORMS.includes(id as PlatformId) ? launcherAccount(id as PlatformId, await getCachedLibrary()) : { signedIn: false }

@@ -250,6 +250,7 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(row(/^Battle\.net/).textContent).toContain('Ligado como j***@gmail.com'));
     fireEvent.click(await within(row(/^Battle\.net/)).findByText('Desligar'));
     await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual([]));
+    expect(mock.api.forgetPlatform).toHaveBeenCalledWith('battlenet');
     // Without a session in the launcher: open it, never link on its own
     fireEvent.click(within(row(/^EA app/)).getByText('Ligar'));
     fireEvent.click(await within(row(/^EA app/)).findByText('Abrir o launcher'));
@@ -283,7 +284,9 @@ describe('Contas e Definições', () => {
     expect(steamRow.textContent).toContain('Ligado como 76561197960287930');
     expect(steamRow.querySelector('input')).toBeNull(); // the saved key is never shown
     fireEvent.click(within(steamRow).getByText('Desligar'));
-    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: '', steamId: '' })));
+    // Everything about Steam is forgotten (key, SteamID, cached data), then the settings are saved
+    await waitFor(() => expect(mock.api.forgetPlatform).toHaveBeenCalledWith('steam'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamId: '' })));
   });
 
   it('disconnecting Epic asks first and only then logs out', async () => {
@@ -328,5 +331,17 @@ describe('Menu ⋯ dos mosaicos', () => {
     expect(folder).toBeTruthy();
     fireEvent.click(folder!);
     await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'folder', path: 'D:\\Epic Games\\Cyberpunk2077' }));
+  });
+});
+
+describe('Capa de um jogo manual', () => {
+  it('can be a photo picked on the PC', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText('Escolher foto…'));
+    await waitFor(() => expect(mock.api.pickImage).toHaveBeenCalled());
+    expect(await screen.findByDisplayValue('Foto escolhida do PC')).toBeTruthy();
+    expect(document.querySelector('.cover-preview')?.getAttribute('src')).toBe('ghimg://custom/abc.png');
   });
 });

@@ -74,13 +74,10 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   const disconnect = async (id: OnlineAccountId) => {
-    if (!window.confirm('Desligar esta conta? A sessão é apagada deste PC e terminada na plataforma. Para voltar a ligar, tens de fazer login outra vez.')) return;
+    if (!window.confirm('Desligar esta conta? A sessão e todos os dados desta plataforma (jogos guardados, capas, favoritos) são apagados deste PC. Para voltar a ligar, tens de fazer login outra vez.')) return;
     await window.gameCenter.disconnectAccount(id);
     await refresh();
-    // Xbox games are shown because of the account: unlink them too
-    if (id === 'xbox' && settings.linkedPlatforms?.includes('xbox'))
-      return onChanged({ ...settings, linkedPlatforms: settings.linkedPlatforms.filter((p) => p !== 'xbox') });
-    setChanged(true);
+    onChanged(await window.gameCenter.forgetPlatform(id));
   };
 
   // Latest choice, so quick clicks on several rows don't undo each other before the settings come back
@@ -105,8 +102,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setLinking(id);
   };
 
-  const toggleLocal = (id: PlatformId, name: string, on: boolean) => {
-    if (!on && !window.confirm(`Desligar ${name}? Os jogos dela deixam de aparecer no Game Hub. Não é apagado nada no launcher.`)) return;
+  const toggleLocal = async (id: PlatformId, name: string, on: boolean) => {
+    if (!on) {
+      if (!window.confirm(`Desligar ${name}? Todos os dados dela no Game Hub (jogos, capas, favoritos) são apagados. Não é apagado nada no launcher.`)) return;
+      linkedRef.current.delete(id);
+      return onChanged(await window.gameCenter.forgetPlatform(id));
+    }
     const cur = new Set(linkedRef.current);
     if (on) cur.add(id);
     else cur.delete(id);
@@ -144,11 +145,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     onChanged({ ...settings, steamApiKey: key, steamId: id });
   };
   const disconnectSteam = () => {
-    if (!window.confirm('Desligar a Steam? A Web API key e o SteamID são apagados deste PC. Os jogos instalados continuam a aparecer.')) return;
+    if (!window.confirm('Desligar a Steam? A Web API key, o SteamID e os dados guardados da Steam (capas, favoritos) são apagados deste PC. Os jogos instalados continuam a aparecer.')) return;
     setRemoveKey(true);
     setApiKey('');
     setSteamId('');
-    onChanged({ ...settings, steamApiKey: '', steamId: '' });
+    void window.gameCenter.forgetPlatform('steam').then((s) => onChanged(s));
   };
 
   const close = () => {

@@ -435,6 +435,7 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 
 .paste-code { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .paste-code .row { display: flex; gap: 8px; }
+.cover-preview { width: 90px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
 .app-version { margin-right: auto; align-self: flex-end; }
 .paste-code .links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .account-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }

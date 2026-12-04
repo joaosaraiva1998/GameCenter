@@ -81,7 +81,21 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
             <input className="grow" placeholder="Caminho do .exe" value={exe} onChange={(e) => setExe(e.target.value)} />
             <button className="secondary" onClick={pick}>Escolher…</button>
           </div>
-          <input placeholder="URL da capa (opcional)" value={cover} onChange={(e) => setCover(e.target.value)} />
+          <div className="row">
+            <input
+              className="grow"
+              placeholder="Capa (opcional): endereço da imagem ou escolhe uma foto"
+              value={cover.startsWith('ghimg://') ? 'Foto escolhida do PC' : cover}
+              readOnly={cover.startsWith('ghimg://')}
+              onChange={(e) => setCover(e.target.value)}
+            />
+            {cover.startsWith('ghimg://') ? (
+              <button className="secondary" onClick={() => setCover('')}>Remover</button>
+            ) : (
+              <button className="secondary" onClick={async () => setCover((await window.gameCenter.pickImage()) ?? cover)}>Escolher foto…</button>
+            )}
+          </div>
+          {cover && <img className="cover-preview" src={cover} alt="" />}
           <button className="secondary" onClick={addManual} disabled={!title.trim() || !exe.trim()}>Adicionar</button>
         </div>
         {s.manualGames.length > 0 && (

@@ -54,6 +54,17 @@ export function installMockApi(games = sampleGames(), settings: Partial<Settings
     saveSettings: vi.fn(async (s: Settings) => (current = s)),
     run: vi.fn(async () => ({ ok: true })),
     pickExe: vi.fn(async () => null),
+    pickImage: vi.fn(async () => 'ghimg://custom/abc.png'),
+    forgetPlatform: vi.fn(async (id: string) => {
+      current = {
+        ...current,
+        favorites: current.favorites.filter((g) => !g.startsWith(`${id}:`)),
+        hidden: current.hidden.filter((g) => !g.startsWith(`${id}:`)),
+        linkedPlatforms: (current.linkedPlatforms ?? []).filter((p) => p !== id),
+        ...(id === 'steam' ? { steamId: '', hasSteamApiKey: false } : {})
+      };
+      return current;
+    }),
     accounts: vi.fn(async () => ({})),
     connectAccount: vi.fn(async () => ({ ok: true })),
     openBrowserLogin: vi.fn(async () => ({ ok: true })),

@@ -83,6 +83,40 @@ export function tidyXbox(results: ScanResult[], showPlayed: boolean): void {
   }
 }
 
+/** The metadata cache the enrich loop is working on (so forgetting a platform reaches it too) */
+let liveMeta: MetaCache | null = null;
+
+/**
+ * Removes everything the app keeps about a platform when the user unlinks it: cached games,
+ * covers/genres, favourites and hidden entries, and its settings. Secrets are removed by the
+ * account's own logout. Returns the new settings.
+ */
+export async function forgetPlatform(id: PlatformId): Promise<Settings> {
+  const prefix = `${id}:`;
+  const s = await getSettings();
+  const next: Settings = {
+    ...s,
+    favorites: s.favorites.filter((g) => !g.startsWith(prefix)),
+    hidden: s.hidden.filter((g) => !g.startsWith(prefix)),
+    linkedPlatforms: (s.linkedPlatforms ?? []).filter((p) => p !== id)
+  };
+  if (id === 'steam') {
+    await setSteamApiKey(undefined);
+    next.steamId = '';
+  }
+  if (id === 'xbox') next.showXboxPlayed = false;
+  const saved = await saveSettings({ ...next, steamApiKey: undefined });
+
+  const meta = liveMeta ?? (await readJson<MetaCache>('metadata.json', {}));
+  for (const k of Object.keys(meta)) if (k.startsWith(prefix)) delete meta[k];
+  await writeJson('metadata.json', meta);
+
+  const lib = latest ?? (await getCachedLibrary());
+  for (const r of lib.results) if (r.platform === id) Object.assign(r, { games: [], notes: [] });
+  await writeJson('library.json', lib);
+  return saved;
+}
+
 let scanning: Promise<LibrarySnapshot> | null = null;
 let queued: Promise<LibrarySnapshot> | null = null;
 /** The snapshot of the latest scan: metadata from an older scan must not overwrite it */
@@ -120,6 +154,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
     }
     tidyXbox(results, !!settings.showXboxPlayed);
     const meta = await readJson<MetaCache>('metadata.json', {});
+    liveMeta = meta;
     for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };
     latest = snap;

@@ -168,6 +168,10 @@ export interface GameCenterApi {
   disconnectAccount(id: OnlineAccountId): Promise<void>;
   /** The account signed into that platform's launcher on this PC */
   launcherAccount(id: PlatformId): Promise<LauncherAccount>;
+  /** Removes all the app's data about a platform (cache, covers, favourites, settings); returns the new settings */
+  forgetPlatform(id: PlatformId): Promise<Settings>;
+  /** Lets the user pick a picture on the PC; returns an address the app can show */
+  pickImage(): Promise<string | null>;
   /** The GOG final address if the user just copied it (nothing else from the clipboard) */
   clipboardLogin(id: OnlineAccountId): Promise<string | null>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
