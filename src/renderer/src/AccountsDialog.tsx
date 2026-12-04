@@ -68,6 +68,33 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
     onClose();
   };
 
+  // Browser login: open the page, then the user pastes the code shown at the end
+  const [pasting, setPasting] = useState<null | 'epic' | 'gog'>(null);
+  const [code, setCode] = useState('');
+  const openBrowser = async (id: 'epic' | 'gog') => {
+    setError(null);
+    setCode('');
+    const r = await window.gameCenter.openBrowserLogin(id);
+    if (!r.ok) return setError(r.error ?? 'Não consegui abrir o navegador');
+    setPasting(id);
+  };
+  const submitCode = async (id: 'epic' | 'gog') => {
+    setBusy(id);
+    setError(null);
+    const r = await window.gameCenter.submitLoginCode(id, code);
+    setBusy(null);
+    setCode(''); // the code is single-use and secret: don't keep it around
+    if (!r.ok) return setError(r.error ?? 'Erro desconhecido');
+    setPasting(null);
+    await refresh();
+    setChanged(true);
+  };
+
+  const HELP = {
+    epic: 'Depois de entrares, a página mostra um texto com "authorizationCode". Copia esse texto todo (ou só o código) e cola aqui.',
+    gog: 'Depois de entrares, a página fica em branco. Copia o endereço completo da barra do navegador e cola aqui.'
+  };
+
   // Plain function (not a component) so the rows are not remounted on every render
   const accountRow = (id: 'epic' | 'gog', name: string) => {
     const acc = status[id];
@@ -79,13 +106,39 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
           <div className="muted small">
             {acc ? `Ligado como ${acc.displayName}` : 'Não ligado: só mostro os jogos instalados'}
           </div>
+          {!acc && pasting === id && (
+            <div className="paste-code">
+              <div className="muted small">{HELP[id]}</div>
+              <div className="row">
+                <input
+                  className="grow"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Cola aqui"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && code.trim() && submitCode(id)}
+                  autoFocus
+                />
+                <button className="primary" disabled={!code.trim() || busy !== null} onClick={() => submitCode(id)}>
+                  {busy === id ? 'A ligar…' : 'Concluir'}
+                </button>
+              </div>
+              <button className="link small" onClick={() => openBrowser(id)}>Abrir outra vez no navegador</button>
+              {' · '}
+              <button className="link small" onClick={() => { setPasting(null); connect(id); }}>Entrar numa janela da app</button>
+            </div>
+          )}
         </div>
         {acc ? (
           <button className="ghost" onClick={() => disconnect(id)}>Desligar</button>
         ) : (
-          <button className="primary" onClick={() => connect(id)} disabled={busy !== null}>
-            {busy === id ? 'A aguardar login…' : 'Ligar conta'}
-          </button>
+          pasting !== id && (
+            <button className="primary" onClick={() => openBrowser(id)} disabled={busy !== null}>
+              {busy === id ? 'A aguardar login…' : 'Entrar no navegador'}
+            </button>
+          )
         )}
       </div>
     );

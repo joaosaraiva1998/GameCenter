@@ -423,3 +423,6 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .drawer-btn:hover:not(:disabled) { background: #3a3e46; color: var(--text); }
 .drawer-btn.primary-soft { background: #1c5a34; color: #e8f5ec; }
 .drawer-btn.primary-soft:hover { background: #237040; }
+
+.paste-code { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.paste-code .row { display: flex; gap: 8px; }

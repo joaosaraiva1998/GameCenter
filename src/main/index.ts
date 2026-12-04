@@ -9,7 +9,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { Action, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
-import { accountsStatus, connect, disconnect, loginSteam } from './accounts';
+import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, loginSteam } from './accounts';
 
 const errorResult = (e: unknown) => {
   console.error('[accounts]', e);
@@ -150,6 +150,16 @@ app.whenReady().then(() => {
   ipcMain.handle('accounts:status', () => accountsStatus());
   ipcMain.handle('accounts:connect', (_e, id: 'epic' | 'gog') =>
     connect(id).then(() => ({ ok: true }), errorResult)
+  );
+  const accountId = (id: unknown): 'epic' | 'gog' => {
+    if (id !== 'epic' && id !== 'gog') throw new Error('Conta desconhecida');
+    return id;
+  };
+  ipcMain.handle('accounts:openBrowserLogin', (_e, id: unknown) =>
+    shell.openExternal(browserLoginUrl(accountId(id))).then(() => ({ ok: true }), errorResult)
+  );
+  ipcMain.handle('accounts:submitCode', (_e, id: unknown, text: unknown) =>
+    connectWithCode(accountId(id), String(text ?? '')).then(() => ({ ok: true }), errorResult)
   );
   ipcMain.handle('accounts:disconnect', (_e, id: 'epic' | 'gog') => disconnect(id));
   ipcMain.handle('steam:keepUpdated', async (_e, appIds?: string[]) => {

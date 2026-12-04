@@ -43,6 +43,28 @@ async function requestToken(params: Record<string, string>, displayName?: string
   };
 }
 
+export const GOG_BROWSER_LOGIN = LOGIN_URL;
+
+/** Accepts the address the browser ends on (…on_login_success?code=…) or just the code. */
+export function parseGogCode(text: string): string | undefined {
+  const t = text.trim();
+  try {
+    const code = new URL(t).searchParams.get('code');
+    if (code) return code;
+  } catch {
+    /* not a URL */
+  }
+  return t.match(/[?&]code=([\w-]+)/)?.[1] ?? t.match(/^[\w-]{20,}$/)?.[0];
+}
+
+export async function loginGogWithCode(text: string): Promise<Token> {
+  const code = parseGogCode(text);
+  if (!code) throw new Error('Não encontrei o código. Copia o endereço completo da página do GOG depois do login.');
+  const t = await requestToken({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+  await setToken('gog', t);
+  return t;
+}
+
 export async function loginGog(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,

@@ -202,12 +202,25 @@ describe('Atualizações', () => {
 });
 
 describe('Contas e Definições', () => {
-  it('connects an Epic account from the accounts menu', async () => {
+  it('connects an Epic account through the browser and a pasted code', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    const buttons = await screen.findAllByText('Ligar conta');
-    fireEvent.click(buttons[0]);
-    await waitFor(() => expect(mock.api.connectAccount).toHaveBeenCalled());
+    fireEvent.click((await screen.findAllByText('Entrar no navegador'))[0]);
+    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('epic'));
+    const box = await screen.findByPlaceholderText('Cola aqui');
+    fireEvent.change(box, { target: { value: '{"authorizationCode":"0123456789abcdef0123456789abcdef"}' } });
+    fireEvent.click(screen.getByText('Concluir'));
+    await waitFor(() => expect(mock.api.submitLoginCode).toHaveBeenCalledWith('epic', '{"authorizationCode":"0123456789abcdef0123456789abcdef"}'));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
+  });
+
+  it('never shows the saved Steam key', async () => {
+    mock = installMockApi(undefined, { hasSteamApiKey: true });
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    const input = (await screen.findByPlaceholderText('Guardada e encriptada neste PC')) as HTMLInputElement;
+    expect(input.value).toBe('');
+    expect(input.type).toBe('password');
   });
 
   it('adds a manual game in the settings and saves', async () => {

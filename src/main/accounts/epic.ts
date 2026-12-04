@@ -42,6 +42,29 @@ async function requestToken(params: Record<string, string>): Promise<Token> {
   };
 }
 
+/** Login page to open in the user's browser; it ends on a page that shows the code. */
+export const EPIC_BROWSER_LOGIN = LOGIN_URL;
+
+/** Accepts the whole JSON the redirect page shows, or just the code. */
+export function parseEpicCode(text: string): string | undefined {
+  const t = text.trim();
+  try {
+    const j = JSON.parse(t) as { authorizationCode?: string | null };
+    if (j.authorizationCode) return j.authorizationCode;
+  } catch {
+    /* not JSON */
+  }
+  return t.match(/"authorizationCode"\s*:\s*"([0-9a-f]{32})"/i)?.[1] ?? t.match(/^[0-9a-f]{32}$/i)?.[0];
+}
+
+export async function loginEpicWithCode(text: string): Promise<Token> {
+  const code = parseEpicCode(text);
+  if (!code) throw new Error('Não encontrei o código. Copia o valor de "authorizationCode" da página da Epic.');
+  const t = await requestToken({ grant_type: 'authorization_code', code });
+  await setToken('epic', t);
+  return t;
+}
+
 export async function loginEpic(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,

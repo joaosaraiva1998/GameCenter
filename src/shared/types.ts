@@ -133,6 +133,10 @@ export interface GameCenterApi {
   pickExe(): Promise<string | null>;
   accounts(): Promise<AccountsStatus>;
   connectAccount(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
+  /** Opens the platform's login page in the default browser */
+  openBrowserLogin(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
+  /** Finishes a browser login with the code (or page text/address) the user pasted */
+  submitLoginCode(id: 'epic' | 'gog', text: string): Promise<{ ok: boolean; error?: string }>;
   disconnectAccount(id: 'epic' | 'gog'): Promise<void>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
   /** Starts pending Steam updates now (all, or the given app ids). Restarts Steam. */

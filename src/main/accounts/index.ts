@@ -1,8 +1,8 @@
 import { AccountsStatus, ScanResult } from '../../shared/types';
 import { applyEpicVersions, mergeOnline } from './merge';
 import { detectSteamId } from '../scanners/steam';
-import { epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, loginEpic, logoutEpic } from './epic';
-import { fetchGogLibrary, gogAccount, loginGog, logoutGog } from './gog';
+import { EPIC_BROWSER_LOGIN, epicAccount, fetchEpicLatestVersions, fetchEpicLibrary, loginEpic, loginEpicWithCode, logoutEpic } from './epic';
+import { fetchGogLibrary, GOG_BROWSER_LOGIN, gogAccount, loginGog, loginGogWithCode, logoutGog } from './gog';
 
 export { loginSteam } from './steam';
 
@@ -12,6 +12,12 @@ export async function accountsStatus(): Promise<AccountsStatus> {
 
 export async function connect(id: 'epic' | 'gog'): Promise<void> {
   await (id === 'epic' ? loginEpic() : loginGog());
+}
+
+export const browserLoginUrl = (id: 'epic' | 'gog') => (id === 'epic' ? EPIC_BROWSER_LOGIN : GOG_BROWSER_LOGIN);
+
+export async function connectWithCode(id: 'epic' | 'gog', text: string): Promise<void> {
+  await (id === 'epic' ? loginEpicWithCode(text) : loginGogWithCode(text));
 }
 
 export async function disconnect(id: 'epic' | 'gog'): Promise<void> {
