@@ -1,7 +1,7 @@
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { Action, LOCAL_PLATFORMS, PlatformId, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
+import { isGogSuccessUrl } from './accounts/gog';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
 
 const errorResult = (e: unknown) => {
@@ -186,6 +187,13 @@ app.whenReady().then(() => {
     connectWithCode(accountId(id), String(text ?? '')).then(() => ({ ok: true }), errorResult)
   );
   ipcMain.handle('accounts:disconnect', (_e, id: unknown) => disconnect(accountId(id)));
+  // While the user does the GOG login in the browser: pick up the final address as soon as they copy it.
+  // Only that exact address is ever returned; anything else in the clipboard stays private.
+  ipcMain.handle('accounts:clipboardLogin', async (_e, id: unknown) => {
+    if (id !== 'gog') return null;
+    const t = (await clipboard.readText()).trim();
+    return isGogSuccessUrl(t) ? t : null;
+  });
   ipcMain.handle('accounts:launcher', async (_e, id: unknown) =>
     LOCAL_PLATFORMS.includes(id as PlatformId) ? launcherAccount(id as PlatformId, await getCachedLibrary()) : { signedIn: false }
   );

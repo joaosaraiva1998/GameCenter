@@ -43,6 +43,11 @@ async function requestToken(params: Record<string, string>, displayName?: string
   };
 }
 
+export const GOOGLE_IN_WINDOW = 'O Google não deixa entrar em janelas de apps. Continua no navegador.';
+
+/** True for the address GOG ends on after a login, with the code in it. */
+export const isGogSuccessUrl = (t: string) => /^(https:\/\/)?embed\.gog\.com\/on_login_success\?\S*\bcode=[\w-]+/.test(t.trim());
+
 // The normal GOG.com login page (layout=galaxy is the compact one made for the Galaxy client window)
 export const GOG_BROWSER_LOGIN = LOGIN_URL.replace('&layout=galaxy', '');
 
@@ -73,6 +78,8 @@ export async function loginGog(): Promise<Token> {
     partition: 'gog-login',
     title: 'Entrar no GOG',
     capture: (url) => {
+      // Google refuses logins inside app windows: hand over to the real browser instead
+      if (url.startsWith('https://accounts.google.com/')) throw new Error(GOOGLE_IN_WINDOW);
       if (!url.startsWith('https://embed.gog.com/on_login_success')) return undefined;
       return new URL(url).searchParams.get('code') ?? undefined;
     }

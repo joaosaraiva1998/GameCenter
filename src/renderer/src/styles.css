@@ -428,3 +428,4 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .paste-code .row { display: flex; gap: 8px; }
 .paste-code .links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .account-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.xbox-played { margin-top: 6px; align-items: flex-start; gap: 8px; }

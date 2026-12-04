@@ -109,6 +109,8 @@ export interface Settings {
   linkedPlatforms?: PlatformId[];
   /** Minimizing or closing the window keeps Game Hub next to the clock */
   minimizeToTray?: boolean;
+  /** Xbox account: also show games only played (Game Pass, free-to-play, trials), not owned */
+  showXboxPlayed?: boolean;
   /** Set by main: a Steam Web API key is saved */
   hasSteamApiKey?: boolean;
   /** SteamID64; auto-detected from loginusers.vdf when empty */
@@ -164,6 +166,8 @@ export interface GameCenterApi {
   disconnectAccount(id: OnlineAccountId): Promise<void>;
   /** The account signed into that platform's launcher on this PC */
   launcherAccount(id: PlatformId): Promise<LauncherAccount>;
+  /** The GOG final address if the user just copied it (nothing else from the clipboard) */
+  clipboardLogin(id: OnlineAccountId): Promise<string | null>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
   /** Starts pending Steam updates now (all, or the given app ids). Restarts Steam. */
   steamKeepUpdated(appIds?: string[]): Promise<{ ok: boolean; changed: number; error?: string }>;

@@ -60,6 +60,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     const r = await window.gameCenter.connectAccount(id);
     setBusy(null);
     if (!r.ok) {
+      // Google sign-in is blocked in app windows: continue in the browser
+      if (id === 'gog' && /Google/.test(r.error ?? '')) {
+        await openBrowser(id);
+        setError(r.error ?? null);
+        return;
+      }
       if (r.error !== 'Login cancelado') setError(r.error ?? 'Erro desconhecido');
       return;
     }
@@ -169,10 +175,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     if (!r.ok) setError('Não consegui abrir o navegador. Usa "Copiar link" e abre-o tu.');
     setPasting(id);
   };
-  const submitCode = async (id: OnlineAccountId) => {
+  const submitCode = (id: OnlineAccountId) => submitWith(id, code);
+  const submitWith = async (id: OnlineAccountId, text: string) => {
     setBusy(id);
     setError(null);
-    const r = await window.gameCenter.submitLoginCode(id, code);
+    const r = await window.gameCenter.submitLoginCode(id, text);
     setBusy(null);
     setCode(''); // the code is single-use and secret: don't keep it around
     if (!r.ok) return setError(r.error ?? 'Erro desconhecido');
@@ -181,10 +188,29 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setChanged(true);
   };
 
+  // GOG in the browser: as soon as the final address is copied, finish by itself
+  useEffect(() => {
+    if (pasting !== 'gog') return;
+    let stop = false;
+    const t = setInterval(async () => {
+      if (stop || busy) return;
+      const url = await window.gameCenter.clipboardLogin('gog');
+      if (url && !stop) {
+        stop = true;
+        setCode(url);
+        void submitWith('gog', url);
+      }
+    }, 1000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [pasting]);
+
   const HELP = {
     epic: 'Abri o login da Epic no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
     xbox: 'Abri o login da Microsoft no teu navegador (se não o vês, está na barra de tarefas). Entra com a conta da Xbox. No fim a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço todo (começa por login.live.com/oauth20_desktop.srf) e cola aqui. Nota: a Xbox só mostra os jogos que já jogaste pelo menos uma vez.',
-    gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço todo (começa por embed.gog.com/on_login_success) e cola aqui.'
+    gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço: a app apanha-o sozinha (ou cola-o aqui).'
   };
 
   // Plain function (not a component) so the rows are not remounted on every render
@@ -202,6 +228,16 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 ? 'Não ligado. O login abre a página oficial numa janela; escreves tu os teus dados.'
                 : 'Não ligado: só mostro os jogos instalados'}
           </div>
+          {acc && id === 'xbox' && (
+            <label className="row small muted xbox-played">
+              <input
+                type="checkbox"
+                checked={!!settings.showXboxPlayed}
+                onChange={(e) => onChanged({ ...settings, showXboxPlayed: e.target.checked })}
+              />
+              Mostrar também os jogos que só jogaste (Game Pass, gratuitos, demos). A Xbox não diz quais são teus.
+            </label>
+          )}
           {!acc && pasting === id && (
             <div className="paste-code">
               <div className="muted small">{HELP[id]}</div>

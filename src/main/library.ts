@@ -14,7 +14,7 @@ import { scanManual } from './scanners/manual';
 import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
 import { getSteamApiKey, getToken, setSteamApiKey } from './accounts/store';
-import { applyMeta, lookup, MetaCache, needsLookup } from './metadata';
+import { applyMeta, lookup, MetaCache, needsLookup, normalizeTitle } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
 
@@ -68,6 +68,21 @@ export async function saveSettings(s: Settings): Promise<Settings> {
 export const getCachedLibrary = () =>
   readJson<LibrarySnapshot>('library.json', { scannedAt: null, results: [] });
 
+/**
+ * The Xbox account only tells which games were PLAYED (Game Pass, free-to-play, trials included),
+ * not which are owned. Those not installed are shown only if the user asks, and never when the
+ * same game is already in the library from another platform.
+ */
+export function tidyXbox(results: ScanResult[], showPlayed: boolean): void {
+  const others = new Set(
+    results.filter((r) => r.platform !== 'xbox').flatMap((r) => r.games.map((g) => normalizeTitle(g.title)))
+  );
+  for (const r of results) {
+    if (r.platform !== 'xbox') continue;
+    r.games = r.games.filter((g) => g.installed || (showPlayed && !others.has(normalizeTitle(g.title))));
+  }
+}
+
 let scanning: Promise<LibrarySnapshot> | null = null;
 let queued: Promise<LibrarySnapshot> | null = null;
 /** The snapshot of the latest scan: metadata from an older scan must not overwrite it */
@@ -103,6 +118,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
       if (!LOCAL_PLATFORMS.includes(r.platform) || linked.has(r.platform) || !r.ok || r.notFound) continue;
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
     }
+    tidyXbox(results, !!settings.showXboxPlayed);
     const meta = await readJson<MetaCache>('metadata.json', {});
     for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };
