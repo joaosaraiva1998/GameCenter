@@ -55,6 +55,8 @@ export function installMockApi(games = sampleGames(), settings: Partial<Settings
     run: vi.fn(async () => ({ ok: true })),
     pickExe: vi.fn(async () => null),
     pickImage: vi.fn(async () => 'ghimg://custom/abc.png'),
+    logPath: vi.fn(async () => 'C:\\Users\\x\\AppData\\Roaming\\Game Center\\logs\\game-hub.log'),
+    openLogs: vi.fn(async () => {}),
     forgetPlatform: vi.fn(async (id: string) => {
       current = {
         ...current,

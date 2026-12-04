@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Action, LOCAL_PLATFORMS, PLATFORM_LABELS, PlatformId, Settings } from '../shared/types';
 import { forgetPlatform, getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
+import { log, logFile, startLogging } from './log';
 import { isGogSuccessUrl } from './accounts/gog';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
 
@@ -155,6 +156,13 @@ function createWindow(): BrowserWindow {
   });
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  // Errors from the window go to the log file too
+  win.webContents.on('console-message', (e) => {
+    const d = e as unknown as { level?: string | number; message?: string; sourceId?: string; lineNumber?: number };
+    if (d.level === 'error' || d.level === 3) log.error(`[janela] ${d.message} (${d.sourceId ?? ''}:${d.lineNumber ?? ''})`);
+  });
+  win.webContents.on('render-process-gone', (_e, d) => log.error('[janela] o processo da janela terminou:', d.reason, d.exitCode));
+  win.on('unresponsive', () => log.warn('[janela] a janela deixou de responder'));
   if (state.maximized) win.maximize();
   trackWindowState(win);
   attachTrayBehaviour(win);
@@ -168,6 +176,7 @@ const applyTray = (s: Settings) => {
 };
 
 keepGameCenterData();
+startLogging();
 
 // Chromium sometimes leaves low-res tiles on screen (blurry sidebar/top bar) until a repaint.
 app.commandLine.appendSwitch('disable-low-res-tiling');
@@ -257,6 +266,8 @@ app.whenReady().then(() => {
     const t = (await clipboard.readText()).trim();
     return isGogSuccessUrl(t) ? t : null;
   });
+  ipcMain.handle('logs:path', () => logFile());
+  ipcMain.handle('logs:open', () => shell.showItemInFolder(logFile()));
   ipcMain.handle('platform:forget', (_e, id: unknown) => {
     if (typeof id !== 'string' || !(id in PLATFORM_LABELS) || id === 'manual') throw new Error('Plataforma desconhecida');
     return forgetPlatform(id as PlatformId);

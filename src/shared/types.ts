@@ -172,6 +172,10 @@ export interface GameCenterApi {
   forgetPlatform(id: PlatformId): Promise<Settings>;
   /** Lets the user pick a picture on the PC; returns an address the app can show */
   pickImage(): Promise<string | null>;
+  /** Where the app's log file is */
+  logPath(): Promise<string>;
+  /** Shows the log file in Explorer */
+  openLogs(): Promise<void>;
   /** The GOG final address if the user just copied it (nothing else from the clipboard) */
   clipboardLogin(id: OnlineAccountId): Promise<string | null>;
   /** Opens Steam's sign-in page and returns the SteamID64. */

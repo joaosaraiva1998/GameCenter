@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ManualGame, PLATFORM_LABELS, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
@@ -15,6 +15,10 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
   const [title, setTitle] = useState('');
   const [exe, setExe] = useState('');
   const [cover, setCover] = useState('');
+  const [logPath, setLogPath] = useState('');
+  useEffect(() => {
+    void window.gameCenter.logPath().then(setLogPath);
+  }, []);
 
   const status = (p: PlatformId) => {
     if (s.disabledPlatforms.includes(p)) return 'Desligado';
@@ -108,6 +112,16 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
             ))}
           </ul>
         )}
+
+        <h3>Registos de erros</h3>
+        <p className="muted small">
+          A app guarda os erros num ficheiro neste PC, para ajudar a perceber problemas. Não leva palavras-passe, códigos
+          nem chaves, e não é enviado para lado nenhum.
+        </p>
+        <div className="row">
+          <code className="grow log-path" title={logPath}>{logPath}</code>
+          <button className="secondary" onClick={() => window.gameCenter.openLogs()}>Abrir pasta</button>
+        </div>
 
         <div className="dialog-actions">
           <span className="app-version muted small">Game Hub v{window.gameCenter.version}</span>
