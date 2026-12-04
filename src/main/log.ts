@@ -19,6 +19,10 @@ export function redact(text: string): string {
     .replace(/\b(access_token|refresh_token|id_token|code|token|key|apikey|api_key|password|secret|exchange_code)=([^&\s"']+)/gi, '$1=***')
     .replace(/"(access_token|refresh_token|accessToken|refreshToken|authorizationCode|steamApiKey|password|code|Token)"\s*:\s*"[^"]*"/g, '"$1":"***"')
     .replace(/\b(Bearer|basic|XBL3\.0 x=)\s*[\w.~+/=;-]+/gi, '$1 ***')
+    // util.format prints objects as { access_token: 'x' }
+    .replace(/\b(access_token|refresh_token|id_token|accessToken|refreshToken|authorizationCode|steamApiKey|apiKey|password|code|token|Token)\b(['"]?\s*:\s*)(['"])[^'"]*\3/g, '$1$2$3***$3')
+    .replace(/\beg1~[\w.~+/=-]+/g, '***') // Epic tokens
+    .replace(/\b[A-Fa-f0-9]{32}\b/g, '***') // Steam Web API keys
     .replace(/\b[A-Za-z0-9_-]{40,}\b/g, '***')
     .replace(/([\w.+-])[\w.+-]*@([\w-]+\.[\w.-]+)/g, '$1***@$2');
 }

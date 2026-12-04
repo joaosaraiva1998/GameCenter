@@ -12,6 +12,11 @@ describe('log file never keeps secrets', () => {
     expect(out).toContain('j***@gmail.com');
     expect(out).toContain('code=***');
   });
+  it('masks tokens inside printed objects, Epic tokens and Steam keys', () => {
+    const out = redact("{ access_token: 'eg1~abc.def', refresh_token: 'xyz', ok: true } key 0123456789abcdef0123456789ABCDEF");
+    expect(out).not.toMatch(/eg1~|xyz|0123456789abcdef/);
+    expect(out).toContain('ok: true');
+  });
   it('keeps normal messages readable', () => {
     expect(redact('[accounts] Error: Login cancelado')).toBe('[accounts] Error: Login cancelado');
   });
