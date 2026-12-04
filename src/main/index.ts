@@ -1,7 +1,8 @@
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
 import { onLibraryUpdated } from './library';
@@ -141,10 +142,13 @@ function registerArtProtocol(): void {
 }
 
 app.whenReady().then(() => {
-  // Older versions kept the login pages' cookies on disk; the tokens (encrypted) are all we need.
-  void session.fromPartition('persist:epic-login').clearStorageData().catch(() => undefined);
-  void session.fromPartition('persist:gog-login').clearStorageData().catch(() => undefined);
-  void session.fromPartition('persist:steam-login').clearStorageData().catch(() => undefined);
+  // Older versions kept the login pages' cookies and caches on disk; logins now use
+  // in-memory sessions and the (encrypted) tokens are all we keep. Delete the old
+  // folders before anything opens them.
+  for (const p of ['epic-login', 'gog-login', 'steam-login'])
+    void rm(path.join(app.getPath('userData'), 'Partitions', p), { recursive: true, force: true }).catch((e) =>
+      console.error('[accounts] não consegui apagar a pasta de login antiga', p, e)
+    );
   registerArtProtocol();
   onLibraryUpdated((snap) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('library:updated', snap)));
   ipcMain.handle('library:get', () => getCachedLibrary());

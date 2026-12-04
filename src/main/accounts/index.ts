@@ -28,7 +28,9 @@ export async function disconnect(id: 'epic' | 'gog'): Promise<void> {
 
 /** Wipes anything the login pages may have stored (also from older versions that kept it on disk). */
 export async function clearLoginData(id: 'epic' | 'gog'): Promise<void> {
-  for (const p of [`${id}-login`, `persist:${id}-login`]) await session.fromPartition(p).clearStorageData().catch(() => undefined);
+  const s = session.fromPartition(`${id}-login`);
+  await s.clearStorageData().catch(() => undefined);
+  await s.clearCache().catch(() => undefined);
 }
 
 export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {
