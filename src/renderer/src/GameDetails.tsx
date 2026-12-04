@@ -130,7 +130,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             <p className="muted small">
               {t(
                 game.platform === 'epic'
-                  ? 'Liga a conta Epic em Contas para eu comparar com a versão mais recente. "Atualizar" abre o jogo pela Epic, que aplica atualizações antes de o iniciar.'
+                  ? 'Liga a conta Epic em Contas para eu comparar com a versão mais recente. "Procurar atualizações" abre o jogo pela Epic, que aplica atualizações antes de o iniciar.'
                   : 'Esta plataforma não indica se há atualizações.'
               )}
             </p>

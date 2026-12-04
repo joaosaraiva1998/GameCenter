@@ -54,7 +54,9 @@ async function writeJson(name: string, data: unknown): Promise<void> {
 export async function getSettings(): Promise<Settings> {
   const s = await readJson<Settings>('settings.json', DEFAULT_SETTINGS);
   if (!s.language) {
-    s.language = await detectLanguage();
+    // Someone who already used the app (all in Portuguese) keeps Portuguese unless the installer says otherwise
+    const existing = await fs.access(file('settings.json')).then(() => true, () => false);
+    s.language = await detectLanguage(existing ? 'pt' : undefined);
     await writeJson('settings.json', s);
   }
   setLang(s.language); // texts made here (notes, errors, tray) follow it

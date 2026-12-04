@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
-import { t } from '../../shared/i18n';
+import { locale, t } from '../../shared/i18n';
 import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
 import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
@@ -40,12 +40,13 @@ export function hue(t: string): number {
 
 export function formatHours(min?: number): string | null {
   if (!min) return null;
-  return min < 60 ? `${min} min` : `${(min / 60).toFixed(min < 600 ? 1 : 0)} h`;
+  const h = min / 60;
+  return min < 60 ? `${min} min` : `${h.toLocaleString(locale(), { maximumFractionDigits: min < 600 ? 1 : 0, minimumFractionDigits: min < 600 ? 1 : 0 })} h`;
 }
 
 export function formatSize(b?: number): string | null {
   if (!b) return null;
-  return b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`;
+  return b > 1e9 ? `${(b / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`;
 }
 
 export function Cover({ game, className }: { game: Game; className?: string }) {
@@ -230,7 +231,7 @@ export function GameTile(props: TileProps) {
           <div className="title">{game.title}</div>
           <div className="muted small">{meta}</div>
         </div>
-        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar'}</span>
+        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{t(pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar')}</span>
         <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={t(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos')} onClick={stop(onToggleFavorite)}>
           <StarIcon filled={favorite} />
         </button>
@@ -273,7 +274,7 @@ export function GameTile(props: TileProps) {
             {game.installed ? (
               <button className="btn-play" onClick={primary} disabled={!game.launch}>
                 <PlayIcon width={15} />
-                Jogar
+                {t('Jogar')}
               </button>
             ) : (
               <span className="grow" />
