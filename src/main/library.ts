@@ -153,7 +153,8 @@ export function scanAll(): Promise<LibrarySnapshot> {
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
     }
     tidyXbox(results, !!settings.showXboxPlayed);
-    const meta = await readJson<MetaCache>('metadata.json', {});
+    // One cache shared with a running enrich loop, so neither overwrites the other's changes
+    const meta = liveMeta ?? (await readJson<MetaCache>('metadata.json', {}));
     liveMeta = meta;
     for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };
@@ -195,8 +196,11 @@ async function enrich(_snap: LibrarySnapshot, meta: MetaCache): Promise<void> {
       // installed games first: they're the ones on screen
       const g = todo.sort((a, b) => Number(b.installed) - Number(a.installed))[0];
       tried.add(g.id);
-      meta[g.id] = await lookup(g);
+      const found = await lookup(g);
       const now = latest ?? snap;
+      // The platform may have been unlinked (and its data deleted) while this lookup ran
+      if (!now.results.some((r) => r.games.some((x) => x.id === g.id))) continue;
+      meta[g.id] = found;
       for (const r of now.results) for (const x of r.games) if (x.id === g.id) applyMeta(x, meta[g.id]);
       changed++;
       const last = !now.results.some((r) => r.games.some((x) => !tried.has(x.id) && needsLookup(x, meta[x.id])));

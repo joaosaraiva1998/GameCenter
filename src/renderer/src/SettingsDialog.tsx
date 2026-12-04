@@ -82,7 +82,8 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
         <div className="manual-form">
           <input placeholder="Nome" value={title} onChange={(e) => setTitle(e.target.value)} />
           <div className="row">
-            <input className="grow" placeholder="Caminho do .exe" value={exe} onChange={(e) => setExe(e.target.value)} />
+            {/* Chosen in the file dialog only: the app runs just the programs you pick there */}
+            <input className="grow" placeholder="Escolhe o .exe do jogo" value={exe} readOnly onClick={pick} />
             <button className="secondary" onClick={pick}>Escolher…</button>
           </div>
           <div className="row">

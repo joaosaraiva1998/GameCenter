@@ -2,7 +2,7 @@ import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, screen, shell } from 'electron';
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
@@ -10,28 +10,23 @@ import { onLibraryUpdated } from './library';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { Action, LOCAL_PLATFORMS, PLATFORM_LABELS, PlatformId, Settings } from '../shared/types';
+import { LOCAL_PLATFORMS, PLATFORM_LABELS, PlatformId, Settings } from '../shared/types';
 import { forgetPlatform, getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
+import { isAllowedAction, keepPickedManualGames } from './actions';
 import { log, logFile, startLogging } from './log';
 import { isGogSuccessUrl } from './accounts/gog';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
+
+// A platform that stops answering must not hold up the library forever: every request gives up after 20 s.
+const baseFetch = globalThis.fetch;
+globalThis.fetch = (input, init) => baseFetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20_000) });
 
 const errorResult = (e: unknown) => {
   console.error('[accounts]', e);
   return { ok: false, error: (e as Error).message };
 };
 
-const ALLOWED_PROTOCOLS = [
-  'steam:',
-  'com.epicgames.launcher:',
-  'goggalaxy:',
-  'uplay:',
-  'origin2:',
-  'battlenet:',
-  'ms-windows-store:',
-  'https:'
-];
 
 function spawnDetached(file: string, args: string[], cwd?: string): Promise<void> {
   const child = spawn(file, args, { cwd: cwd ?? path.dirname(file), detached: true, stdio: 'ignore', windowsHide: false });
@@ -62,13 +57,17 @@ async function openUrl(url: string): Promise<void> {
   await shell.openExternal(url);
 }
 
-async function runAction(a: Action): Promise<{ ok: boolean; error?: string }> {
+async function runAction(a: unknown): Promise<{ ok: boolean; error?: string }> {
+  if (!isAllowedAction(a, await getCachedLibrary())) {
+    console.error('[action] recusada', a);
+    return { ok: false, error: 'Esta ação não é permitida.' };
+  }
   try {
     if (a.kind === 'url') {
-      const proto = new URL(a.url).protocol;
-      if (!ALLOWED_PROTOCOLS.includes(proto)) throw new Error(`Protocolo não permitido: ${proto}`);
       await openUrl(a.url);
     } else if (a.kind === 'folder') {
+      // openPath would also run a program, so only ever hand it a folder
+      if (!(await stat(a.path).then((st) => st.isDirectory(), () => false))) throw new Error('A pasta já não existe.');
       const err = await shell.openPath(a.path);
       if (err) throw new Error(err);
     } else {
@@ -150,6 +149,12 @@ function createWindow(): BrowserWindow {
       sandbox: true
     }
   });
+  // The window only ever shows the app itself: links that would replace it open in the browser.
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith(process.env['ELECTRON_RENDERER_URL'] ?? 'file:')) return;
+    e.preventDefault();
+    if (url.startsWith('https:')) void shell.openExternal(url);
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https:')) shell.openExternal(url);
     return { action: 'deny' };
@@ -176,6 +181,9 @@ const applyTray = (s: Settings) => {
 };
 
 keepGameCenterData();
+// One Game Hub at a time (the lock lives in the data folder, so take it after choosing it).
+// (app.exit stops right away; app.quit would still let this copy open a window)
+if (!app.requestSingleInstanceLock()) app.exit(0);
 startLogging();
 
 // Chromium sometimes leaves low-res tiles on screen (blurry sidebar/top bar) until a repaint.
@@ -205,8 +213,7 @@ function registerArtProtocol(): void {
   });
 }
 
-// One Game Hub at a time: opening it again (or from the installer) brings the open window back
-if (!app.requestSingleInstanceLock()) app.quit();
+// Opening Game Hub again (or from the installer) brings the open window back
 app.on('second-instance', () => {
   const win = BrowserWindow.getAllWindows()[0];
   if (!win) return;
@@ -214,6 +221,8 @@ app.on('second-instance', () => {
   if (win.isMinimized()) win.restore();
   win.focus();
 });
+/** Programs the user chose in the file dialog this session (manual games may only use these). */
+const pickedExes = new Set<string>();
 ipcMain.on('app:version', (e) => (e.returnValue = app.getVersion()));
 
 app.whenReady().then(() => {
@@ -230,18 +239,22 @@ app.whenReady().then(() => {
   ipcMain.handle('library:rescan', () => scanAll());
   ipcMain.handle('settings:get', () => getSettings());
   ipcMain.handle('settings:save', async (_e, s: Settings) => {
-    const saved = await saveSettings(s);
+    const before = await getSettings();
+    const manualGames = keepPickedManualGames(Array.isArray(s?.manualGames) ? s.manualGames : [], before.manualGames, pickedExes);
+    const saved = await saveSettings({ ...s, manualGames });
     applyTray(saved);
     return saved;
   });
-  ipcMain.handle('action:run', (_e, a: Action) => runAction(a));
+  ipcMain.handle('action:run', (_e, a: unknown) => runAction(a));
   ipcMain.handle('dialog:pickExe', async () => {
     const r = await dialog.showOpenDialog({
       title: 'Escolhe o executável do jogo',
       properties: ['openFile'],
       filters: [{ name: 'Programas', extensions: ['exe', 'lnk', 'bat', 'url'] }]
     });
-    return r.canceled ? null : r.filePaths[0];
+    if (r.canceled || !r.filePaths[0]) return null;
+    pickedExes.add(r.filePaths[0]);
+    return r.filePaths[0];
   });
   ipcMain.handle('accounts:status', () => accountsStatus());
   const accountId = (id: unknown) => {

@@ -312,8 +312,13 @@ describe('Contas e Definições', () => {
   it('adds a manual game in the settings and saves', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
+    mock.api.pickExe.mockResolvedValue('C:\\Jogos\\x.exe' as never);
     fireEvent.change(await screen.findByPlaceholderText('Nome'), { target: { value: 'Jogo X' } });
-    fireEvent.change(screen.getByPlaceholderText('Caminho do .exe'), { target: { value: 'C:\\Jogos\\x.exe' } });
+    // The path can only come from the file dialog
+    const exe = screen.getByPlaceholderText('Escolhe o .exe do jogo') as HTMLInputElement;
+    expect(exe.readOnly).toBe(true);
+    fireEvent.click(screen.getByText('Escolher…'));
+    await waitFor(() => expect(exe.value).toBe('C:\\Jogos\\x.exe'));
     fireEvent.click(screen.getByText('Adicionar'));
     fireEvent.click(screen.getByText('Guardar e atualizar'));
     await waitFor(() => expect(mock.settings().manualGames.map((g) => g.title)).toContain('Jogo X'));
