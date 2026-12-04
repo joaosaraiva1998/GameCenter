@@ -40,7 +40,16 @@ const STUBS = {
 // reach the outside world from this test until it is reviewed and added here.
 // accounts:launcher only reads the launchers' account NAME files (no tokens), so it stays real.
 // accounts:clipboardLogin only returns the clipboard if it is exactly a GOG login-success address.
-const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin']);
+// platform:forget only deletes that platform's entries from the (temp) data folder.
+// dialog:pickImage copies a picked picture into the (temp) covers folder; the native file dialog is
+// replaced below, so no window opens: it "picks" GH_TEST_PICK_IMAGE, or cancels.
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin', 'platform:forget', 'dialog:pickImage']);
+const { dialog } = require('electron');
+dialog.showOpenDialog = async (...args) => {
+  const pick = process.env.GH_TEST_PICK_IMAGE;
+  record({ kind: 'openDialog', title: (args.find((a) => a && a.title) ?? {}).title ?? null, picked: !!pick });
+  return pick ? { canceled: false, filePaths: [pick] } : { canceled: true, filePaths: [] };
+};
 // GH_TEST_LOGIN_WINDOW=1: let "Entrar" open the platform's real login page in an app window, to check
 // it opens and that closing it is harmless. Nothing is typed; a token could only land in the temp folder.
 if (process.env.GH_TEST_LOGIN_WINDOW === '1') {
