@@ -1,0 +1,41 @@
+// Entry point for the PC interface test (see test/pc/README.md).
+// Runs Game Hub's real main process, but:
+//  1. points it at a throw-away data folder (GH_TEST_APPDATA), never the real one;
+//  2. replaces every IPC handler with side effects (launch/install/open folder, Steam restart,
+//     account logins, file picker) with a recorder, before the app registers them;
+//  3. turns shell.openExternal / shell.openPath into recorders too.
+// Nothing can start a game, restart Steam or open a launcher from this process.
+const path = require('node:path');
+const os = require('node:os');
+const { app, ipcMain, shell } = require('electron');
+
+const dir = process.env.GH_TEST_APPDATA;
+if (!dir || !path.resolve(dir).startsWith(path.resolve(os.tmpdir()))) {
+  console.error('[test:pc] GH_TEST_APPDATA must be a folder inside the temp directory; refusing to start.');
+  process.exit(2);
+}
+app.setPath('appData', dir);
+app.setPath('userData', path.join(dir, 'Game Center'));
+
+globalThis.__actions = [];
+globalThis.__failPrefixes = [];
+const record = (a) => (globalThis.__actions.push(a), a);
+const STUBS = {
+  'action:run': (_e, a) => {
+    record(a);
+    const target = a.url ?? a.path ?? '';
+    return globalThis.__failPrefixes.some((p) => target.startsWith(p)) ? { ok: false, error: 'stub failure' } : { ok: true };
+  },
+  'steam:keepUpdated': (_e, ids) => (record({ kind: 'steamKeepUpdated', ids: ids ?? null }), { ok: true, changed: ids?.length ?? 2 }),
+  'dialog:pickExe': () => null,
+  'accounts:connect': (_e, id) => (record({ kind: 'connect', id }), { ok: false, error: 'stub' }),
+  'accounts:disconnect': (_e, id) => (record({ kind: 'disconnect', id }), {}),
+  'accounts:steam': () => (record({ kind: 'steamLogin' }), { ok: false, error: 'stub' })
+};
+const realHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, fn) => realHandle(channel, STUBS[channel] ?? fn);
+shell.openExternal = async (url) => void record({ kind: 'openExternal', url });
+shell.openPath = async (p) => (record({ kind: 'openPath', path: p }), '');
+
+console.log('[test:pc] data folder', app.getPath('userData'));
+require(path.join(__dirname, '..', '..', 'out', 'main', 'index.js'));

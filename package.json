@@ -8,6 +8,7 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:pc": "electron-vite build && node test/pc/run.mjs",
     "dist:win": "electron-vite build && electron-builder --win"
   },
   "author": "joaosaraiva1998",

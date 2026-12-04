@@ -1,0 +1,339 @@
+// Interface test for Game Hub on a real Windows PC (started by test/pc/run.mjs).
+// Drives the real app window through the Chrome DevTools Protocol. The app runs with a
+// throw-away data folder and with every side-effect action replaced by a recorder
+// (test/pc/isolate.cjs), so nothing is launched, installed or restarted.
+import { connect, targets } from './cdp.mjs';
+
+const RENDERER_PORT = Number(process.env.GH_TEST_RENDERER_PORT ?? 9333);
+const MAIN_PORT = Number(process.env.GH_TEST_MAIN_PORT ?? 9230);
+const DATA_DIR = process.env.GH_TEST_APPDATA;
+const results = [];
+const ok = (name, pass, info = '') => { results.push({ name, pass: !!pass, info }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- main process: make sure isolate.cjs is in charge ----------
+const mainT = await targets(MAIN_PORT);
+const main = await connect(mainT[0].webSocketDebuggerUrl);
+await main.send('Runtime.enable');
+let isolated = false;
+for (let i = 0; i < 60 && !isolated; i++) {
+  isolated = await main.evaluate(`Array.isArray(globalThis.__actions) && process.mainModule.require('electron').app.getPath('userData')`).catch(() => false);
+  if (!isolated) await sleep(250);
+}
+if (!isolated || !DATA_DIR || !String(isolated).toLowerCase().startsWith(DATA_DIR.toLowerCase())) { console.log('NOT ISOLATED, aborting:', isolated); process.exit(2); }
+console.log('test data folder:', isolated);
+// shell.openExternal/openPath calls (window links) are recorded too but are not app actions
+const actions = async () => main.evaluate('JSON.stringify(globalThis.__actions.splice(0))').then(JSON.parse);
+const failPrefixes = (arr) => main.evaluate(`globalThis.__failPrefixes = ${JSON.stringify(arr)}; true`);
+
+// ---------- renderer ----------
+let pages = [];
+for (let i = 0; i < 80 && !pages.length; i++) { pages = (await targets(RENDERER_PORT)).filter((t) => t.type === 'page' && /^(https?|file):/.test(t.url)); if (!pages.length) await sleep(500); }
+const r = await connect(pages[0].webSocketDebuggerUrl);
+await r.send('Runtime.enable');
+const consoleErrors = [];
+r.on((m) => {
+  if (m.method === 'Runtime.exceptionThrown') consoleErrors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+});
+const ev = (js) => r.evaluate(js);
+for (let i = 0; i < 120; i++) { if (await ev(`document.readyState === 'complete' && !!document.querySelector('.rail')`).catch(() => false)) break; await sleep(500); }
+await ev(`(() => {
+  window.__t = {
+    q: (s) => document.querySelector(s), qa: (s) => [...document.querySelectorAll(s)],
+    byText: (sel, txt) => [...document.querySelectorAll(sel)].find((e) => e.textContent.trim().includes(txt)),
+    click: (el) => { if (!el) throw new Error('element not found'); el.click(); return true; },
+    type: (el, v) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); },
+    key: (k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })),
+    toast: () => document.querySelector('.toast')?.textContent ?? null,
+  };
+  window.confirm = () => true;
+  return true;
+})()`);
+const wait = async (js, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(js)) return true; await sleep(150); } return false; };
+const nav = async (label) => { await ev(`__t.click(__t.byText('.rail > button', ${JSON.stringify(label)}))`); await sleep(400); };
+// waits until the first scan finishes
+await wait(`!!document.querySelector('.rail') && !__t.byText('.rail > button', 'A atualizar')`, 90000);
+await sleep(800);
+
+// --- library data straight from the app (what the UI should show)
+const lib = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
+const settings = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+const hiddenSet = new Set(settings.hidden ?? []);
+const visible = lib.filter((g) => !hiddenSet.has(g.id));
+ok('library loaded', visible.length > 0, `${visible.length} visible games, ${lib.length} total`);
+
+// ---------- 1. shell / navigation ----------
+await nav('Início');
+ok('Início: hero shown', await ev(`!!document.querySelector('.hero')`));
+const rows = await ev(`__t.qa('.row-section h2').map((h) => h.textContent)`);
+ok('Início: rows shown', rows.length >= 2, rows.join(', '));
+const pending = visible.filter((g) => g.installed && (g.update?.status === 'available' || g.update?.status === 'paused'));
+const banner = await ev(`__t.q('.update-banner')?.textContent ?? ''`);
+ok('Início: update banner count', pending.length === 0 ? !banner : banner.includes(String(pending.length)), banner || 'no banner');
+const railOpen0 = await ev(`__t.q('.rail').classList.contains('open')`);
+await ev(`__t.click(__t.q('.rail-top'))`); await sleep(300);
+ok('sidebar toggles', (await ev(`__t.q('.rail').classList.contains('open')`)) !== railOpen0);
+await ev(`__t.click(__t.q('.rail-top'))`); await sleep(300);
+ok('sidebar toggles back', (await ev(`__t.q('.rail').classList.contains('open')`)) === railOpen0);
+await nav('Biblioteca');
+ok('nav: Biblioteca', await ev(`__t.q('.library-head h1')?.textContent === 'Biblioteca'`));
+await nav('Atualizações');
+ok('nav: Atualizações', await ev(`__t.q('.library-head h1')?.textContent === 'Atualizações'`));
+await nav('Início');
+
+// ---------- 2. library + filters ----------
+await nav('Biblioteca');
+// reset filters through the drawer "Limpar" so we start clean
+await ev(`__t.click(__t.q('.dd-toggle'))`); await sleep(200);
+await ev(`(() => { const b = __t.byText('.drawer-btn', 'Limpar'); if (b && !b.disabled) b.click(); return true; })()`); await sleep(200);
+await ev(`__t.click(__t.byText('.drawer-btn', 'Aplicar'))`); await sleep(300);
+const totalShown = async () => Number((await ev(`__t.byText('.filter-row .muted.small', 'jogos')?.textContent ?? ''`)).match(/\d+/)?.[0]);
+const tileCount = async () => ev(`__t.qa('.library > .grid > *').length`);
+ok('library: count = visible games', (await totalShown()) === visible.length && (await tileCount()) === visible.length, `${await totalShown()} shown / ${await tileCount()} tiles / ${visible.length} expected`);
+
+const openDd = async (label) => { await ev(`__t.click(__t.qa('.filter-row .dd-btn').find((b) => b.textContent.startsWith(${JSON.stringify(label)})))`); await sleep(200); };
+const ddItems = async () => ev(`__t.qa('.dd-menu .dd-item').map((b) => ({ t: b.querySelector('.grow')?.textContent, n: Number(b.querySelector('.dd-count')?.textContent ?? NaN), on: b.classList.contains('on') }))`);
+const pickDd = async (txt) => { await ev(`__t.click(__t.qa('.dd-menu .dd-item').find((b) => b.querySelector('.grow')?.textContent === ${JSON.stringify(txt)}))`); await sleep(300); };
+const closeDd = async () => { await ev(`document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); true`); await sleep(150); };
+
+// platform
+await openDd('Plataforma');
+const plats = await ddItems();
+ok('filter: platform options with counts', plats.length > 0 && plats.every((p) => Number.isFinite(p.n)), plats.map((p) => `${p.t} ${p.n}`).join(', '));
+const steamOpt = plats.find((p) => p.t === 'Steam');
+if (steamOpt) {
+  await pickDd('Steam'); await closeDd();
+  const shown = await totalShown();
+  const steamExpected = visible.filter((g) => g.platform === 'steam').length;
+  ok('filter: platform Steam count', shown === steamOpt.n && shown === steamExpected && (await tileCount()) === shown, `${shown} shown, option said ${steamOpt.n}, data ${steamExpected}`);
+  ok('filter: only Steam tiles', await ev(`__t.qa('.grid .tile-platform').every((e) => e.classList.contains('steam'))`));
+  ok('filter: pill shows (1)', await ev(`__t.qa('.filter-row .dd-btn').some((b) => b.textContent.startsWith('Plataforma (1)') && b.classList.contains('active'))`));
+}
+// genres with platform filter active: each genre count must equal the result after picking it
+await openDd('Géneros');
+const gens = await ddItems();
+let genreOk = true, genreInfo = [];
+for (const g of gens.slice(0, 4)) {
+  await pickDd(g.t);
+  const shown = await totalShown();
+  if (shown !== g.n) { genreOk = false; }
+  genreInfo.push(`${g.t}: ${g.n}→${shown}`);
+  await pickDd(g.t); // unpick (menu stays open for multi)
+}
+ok('filter: genre counts match results (with platform filter)', gens.length > 0 && genreOk, genreInfo.join('; '));
+await closeDd();
+// status
+await openDd('Estado');
+await pickDd('Instalados');
+const instExpected = visible.filter((g) => g.installed && (!steamOpt || g.platform === 'steam')).length;
+ok('filter: Estado Instalados', (await totalShown()) === instExpected, `${await totalShown()} vs ${instExpected}`);
+ok('filter: Estado pill label', await ev(`__t.qa('.filter-row .dd-btn').some((b) => b.textContent.includes('Estado: Instalados'))`));
+await openDd('Estado'); await pickDd('Todos');
+// clear platform
+await openDd('Plataforma'); await ev(`__t.click(__t.q('.dd-menu .dd-clear'))`); await sleep(200); await closeDd();
+ok('filter: cleared back to all', (await totalShown()) === visible.length);
+
+// sort
+const titles = async () => ev(`__t.qa('.grid .tile-caption .title, .grid .list-row .title').map((e) => e.textContent)`);
+await openDd('Nome'); await pickDd('Nome (Z–A)');
+let t = await titles();
+const sortedDesc = [...t].sort((a, b) => b.localeCompare(a, 'pt'));
+ok('sort: Z–A', t.length > 1 && t.slice(0, 10).join('|') === sortedDesc.slice(0, 10).join('|'), t.slice(0, 3).join(', '));
+await openDd('Nome'); await pickDd('Nome (A–Z)');
+t = await titles();
+ok('sort: A–Z', t.slice(0, 10).join('|') === [...t].sort((a, b) => a.localeCompare(b, 'pt')).slice(0, 10).join('|'), t.slice(0, 3).join(', '));
+
+// view modes
+for (const [title, cls] of [['Mosaicos pequenos', 'compact'], ['Lista', 'list'], ['Mosaicos', 'grid']]) {
+  await ev(`__t.click(__t.q('.segmented button[title="${title}"]'))`); await sleep(250);
+  ok(`view: ${cls}`, await ev(`__t.q('.grid').classList.contains('${cls}')`));
+}
+// drawer filters
+await ev(`__t.click(__t.q('.dd-toggle'))`); await sleep(200);
+ok('drawer: opens', await ev(`!!__t.q('.filter-drawer')`));
+await ev(`__t.click(__t.qa('.filter-drawer .dd-btn').find((b) => b.textContent.startsWith('Tamanho')))`); await sleep(150);
+await pickDd('Mais de 50 GB');
+const bigExpected = visible.filter((g) => (g.sizeBytes ?? 0) > 50e9).length;
+ok('drawer: size > 50 GB', (await totalShown()) === bigExpected, `${await totalShown()} vs ${bigExpected}`);
+await ev(`__t.click(__t.byText('.drawer-btn', 'Limpar'))`); await sleep(200);
+ok('drawer: Limpar resets', (await totalShown()) === visible.length);
+await ev(`__t.click(__t.q('.drawer-close'))`); await sleep(200);
+ok('drawer: closes', await ev(`!__t.q('.filter-drawer')`));
+ok('filters persisted', await ev(`!!localStorage.getItem('gc.filters')`));
+
+// search
+const term = (visible.find((g) => g.title.length > 4)?.title ?? 'a').split(' ')[0];
+await nav('Início');
+await ev(`__t.type(__t.q('.search input'), ${JSON.stringify(term)})`); await sleep(400);
+ok('search: jumps to Biblioteca', await ev(`__t.q('.library-head h1')?.textContent === 'Biblioteca'`));
+const searchTiles = await titles();
+ok('search: results match term', searchTiles.length > 0 && searchTiles.every((x) => x.toLowerCase().includes(term.toLowerCase())) , `"${term}" → ${searchTiles.length}`);
+await ev(`__t.type(__t.q('.search input'), '')`); await sleep(300);
+ok('search: cleared', (await totalShown()) === visible.length);
+
+// ---------- 3. details ----------
+const installedGame = visible.find((g) => g.installed && g.launch);
+const notInstalledGame = visible.find((g) => !g.installed && g.install);
+await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(400);
+ok('details: opens with title', await ev(`__t.q('.details h1')?.textContent === ${JSON.stringify(installedGame.title)}`), installedGame.title);
+ok('details: facts listed', (await ev(`__t.qa('.facts dt').length`)) >= 2);
+await ev(`__t.key('Escape')`); await sleep(300);
+ok('details: Escape closes', await ev(`!__t.q('.details')`));
+await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
+await ev(`__t.click(__t.q('.details-close'))`); await sleep(300);
+ok('details: ✕ closes', await ev(`!__t.q('.details')`));
+
+// favorites (and revert)
+const wasFav = (settings.favorites ?? []).includes(installedGame.id);
+await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
+await ev(`__t.click(__t.byText('.details-actions button', 'favoritos'))`); await sleep(400);
+const favToast = await ev(`__t.toast()`);
+let s2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+ok('favorite: toggles + saved', (s2.favorites ?? []).includes(installedGame.id) !== wasFav && !!favToast, favToast);
+await ev(`__t.click(__t.byText('.details-actions button', 'favoritos'))`); await sleep(400);
+s2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+ok('favorite: toggles back', (s2.favorites ?? []).includes(installedGame.id) === wasFav);
+
+// hide (and revert)
+await ev(`__t.click(__t.byText('.details-links button', 'Ocultar jogo'))`); await sleep(400);
+await ev(`__t.key('Escape')`); await sleep(300);
+ok('hide: game leaves the library', (await totalShown()) === visible.length - 1);
+await openDd('Estado'); await pickDd('Ocultos');
+ok('hide: listed under Ocultos', await ev(`!!__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)})`));
+await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
+await ev(`__t.click(__t.byText('.details-links button', 'Mostrar na biblioteca'))`); await sleep(400);
+await ev(`__t.key('Escape')`); await sleep(200);
+await openDd('Estado'); await pickDd('Todos');
+ok('hide: restored', (await totalShown()) === visible.length);
+
+// ---------- 4. actions (stubbed: nothing really starts) ----------
+await actions();
+await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
+await ev(`__t.click(__t.byText('.details-actions button', 'Jogar'))`); await sleep(500);
+let a = await actions();
+ok('Jogar sends the launch action', a.length === 1 && JSON.stringify(a[0]) === JSON.stringify(installedGame.launch), JSON.stringify(a[0]));
+ok('Jogar toast', (await ev(`__t.toast()`))?.startsWith('A iniciar'), await ev(`__t.toast()`));
+if (installedGame.installPath) {
+  await ev(`__t.click(__t.byText('.details-links button', 'Abrir pasta'))`); await sleep(400);
+  a = await actions();
+  ok('Abrir pasta sends folder action', a[0]?.kind === 'folder' && a[0].path === installedGame.installPath, JSON.stringify(a[0]));
+}
+await ev(`__t.key('Escape')`); await sleep(200);
+
+// launch fallback: Cyberpunk-style game with a broken launcher URL
+const fbGame = visible.find((g) => g.installed && g.launch?.kind === 'url' && g.launchFallback);
+if (fbGame) {
+  await failPrefixes([fbGame.launch.url.split(':')[0]]);
+  await ev(`__t.type(__t.q('.search input'), ${JSON.stringify(fbGame.title)})`); await sleep(400);
+  await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(fbGame.title)}))`); await sleep(300);
+  await ev(`__t.click(__t.byText('.details-actions button', 'Jogar'))`); await sleep(600);
+  a = await actions();
+  ok(`launch fallback (${fbGame.title})`, a.length === 2 && a[0].kind === 'url' && a[1].kind === 'exe' && a[1].path === fbGame.launchFallback.path, a.map((x) => x.kind + ':' + (x.url ?? x.path)).join(' → '));
+  ok('launch fallback toast says starting', (await ev(`__t.toast()`))?.startsWith('A iniciar'), await ev(`__t.toast()`));
+  await failPrefixes([]);
+  await ev(`__t.key('Escape')`); await sleep(200);
+  await ev(`__t.type(__t.q('.search input'), '')`); await sleep(300);
+} else ok('launch fallback', false, 'no game with launchFallback in this library');
+
+// install from details
+if (notInstalledGame) {
+  await ev(`__t.type(__t.q('.search input'), ${JSON.stringify(notInstalledGame.title)})`); await sleep(400);
+  await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(notInstalledGame.title)}))`); await sleep(300);
+  await ev(`__t.click(__t.byText('.details-actions button', 'Instalar'))`); await sleep(400);
+  a = await actions();
+  ok('Instalar sends the install action', JSON.stringify(a[0]) === JSON.stringify(notInstalledGame.install), JSON.stringify(a[0]));
+  await ev(`__t.key('Escape')`); await sleep(200);
+  await ev(`__t.type(__t.q('.search input'), '')`); await sleep(300);
+}
+
+// tile context menu
+await ev(`(() => { const el = __t.q('.grid .tile'); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 })); return true; })()`); await sleep(300);
+const menuItems = await ev(`__t.qa('.menu button').map((b) => b.textContent)`);
+ok('tile: right-click menu', menuItems.includes('Ver detalhes'), menuItems.join(' | '));
+await ev(`document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); true`); await sleep(200);
+
+// ---------- 5. Início cards ----------
+await nav('Início');
+const cardInst = await ev(`(() => { const c = __t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent === 'Por instalar')?.querySelector('.card'); if (!c) return null; return { title: c.querySelector('.card-title').textContent, disabled: c.querySelector('.card-play').disabled }; })()`);
+if (cardInst) {
+  await ev(`__t.click(__t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent === 'Por instalar').querySelector('.card .card-play'))`); await sleep(500);
+  a = await actions();
+  const openedDetails = await ev(`!!__t.q('.details')`);
+  ok('Início "Por instalar" card button installs (not details)', a.length === 1 && a[0] && !openedDetails, `${cardInst.title}: button disabled=${cardInst.disabled}, action=${JSON.stringify(a[0] ?? null)}, details opened=${openedDetails}`);
+  if (openedDetails) { await ev(`__t.key('Escape')`); await sleep(200); }
+}
+ok('Início cards: favourite star on every card', await ev(`__t.qa('.card').length > 0 && __t.qa('.card').every((c) => c.querySelector('.card-fav'))`));
+const favId = await ev(`(() => { const c = __t.q('.card'); __t.click(c.querySelector('.card-fav')); return c.querySelector('.card-title').textContent; })()`); await sleep(500);
+const favToast2 = await ev('__t.toast()'); const detailsAfterStar = await ev(`!!__t.q('.details')`);
+ok('Início card star toggles favourite (no details)', !!favToast2 && favToast2.includes('favoritos') && !detailsAfterStar, favToast2);
+if (detailsAfterStar) { await ev(`__t.key('Escape')`); await sleep(200); }
+await ev(`__t.click(__t.qa('.card').find((c) => c.querySelector('.card-title').textContent === ${JSON.stringify(favId)})?.querySelector('.card-fav'))`).catch(() => {}); await sleep(500);
+const scroll0 = await ev(`__t.q('.row-scroll').scrollLeft`);
+await ev(`__t.click(__t.q('.row-nav button[aria-label="Seguinte"]'))`); await sleep(700);
+ok('Início row arrows scroll', (await ev(`__t.q('.row-scroll').scrollLeft`)) > scroll0);
+await ev(`__t.click(__t.byText('.row-section .link', 'Ver todos'))`); await sleep(300);
+ok('Início "Ver todos" opens Biblioteca filtered', await ev(`__t.q('.library-head h1')?.textContent === 'Biblioteca'`));
+// reset the status filter "Ver todos" set
+await openDd('Estado'); await pickDd('Todos');
+await nav('Início');
+await ev(`__t.click(__t.q('.hero .btn-play, .hero button'))`); await sleep(400);
+a = await actions();
+ok('Início hero Jogar sends launch', a[0]?.kind !== undefined, JSON.stringify(a[0] ?? null));
+
+// ---------- 6. Atualizações ----------
+await nav('Atualizações');
+const updRows = await ev(`__t.qa('.list-row').length`);
+ok('Atualizações: lists installed games', updRows > 0, `${updRows} rows`);
+const upBtn = await ev(`!!__t.byText('.list-row .btn-update', 'Atualizar')`);
+if (upBtn) {
+  const firstPending = visible.filter((g) => g.installed && (g.update?.status === 'available' || g.update?.status === 'paused')).sort((x, y) => x.title.localeCompare(y.title, 'pt'))[0];
+  await ev(`__t.click(__t.byText('.list-row .btn-update', 'Atualizar'))`); await sleep(400);
+  a = await actions();
+  const exp = firstPending?.platform === 'steam' ? a[0]?.kind === 'steamKeepUpdated' && JSON.stringify(a[0].ids) === JSON.stringify([firstPending.platformGameId]) : JSON.stringify(a[0]) === JSON.stringify(firstPending?.updateAction);
+  ok('Atualizações: row Atualizar (' + firstPending?.title + ')', a.length === 1 && exp, JSON.stringify(a[0]) + ' · toast: ' + (await ev('__t.toast()')));
+}
+if (await ev(`!!__t.byText('.library-head button', 'Abrir transferências')`)) {
+  await ev(`__t.click(__t.byText('.library-head button', 'Abrir transferências'))`); await sleep(400);
+  a = await actions();
+  ok('Atualizações: Abrir transferências → steam://nav/downloads', a[0]?.url === 'steam://nav/downloads', a[0]?.url);
+}
+if (await ev(`!!__t.byText('.library-head button', 'Atualizar tudo')`)) {
+  await ev(`__t.click(__t.byText('.library-head button', 'Atualizar tudo'))`); await sleep(600);
+  a = await actions();
+  ok('Atualizações: Atualizar tudo agora calls steam:keepUpdated', a.some((x) => x.kind === 'steamKeepUpdated'), await ev(`__t.toast()`));
+}
+
+// ---------- 7. dialogs ----------
+await ev(`__t.click(__t.byText('.rail > button', 'Definições'))`); await sleep(400);
+ok('Definições opens', await ev(`!!__t.q('.overlay')`));
+await ev(`(() => { const b = __t.qa('.overlay button').find((b) => /Cancelar|Fechar|✕/.test(b.textContent)); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(300);
+ok('Definições closes', await ev(`!__t.q('.overlay')`));
+await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(400);
+ok('Contas opens', await ev(`!!__t.q('.overlay')`), await ev(`__t.q('.overlay')?.innerText.slice(0, 120).replace(/\\n/g, ' / ') ?? ''`));
+await ev(`(() => { const b = __t.qa('.overlay button').find((b) => /Cancelar|Fechar|✕/.test(b.textContent)); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(300);
+ok('Contas closes', await ev(`!__t.q('.overlay')`));
+
+// ---------- 8. rescan ----------
+const before = await ev(`window.gameCenter.getLibrary().then((l) => l.scannedAt)`);
+await ev(`__t.click(__t.byText('.rail > button', 'Atualizar'))`); await sleep(300);
+const spinning = await ev(`!!__t.byText('.rail > button', 'A atualizar')`);
+await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
+const after = await ev(`window.gameCenter.getLibrary().then((l) => l.scannedAt)`);
+ok('Atualizar (rescan) runs and updates scannedAt', spinning && after !== before, `${before} → ${after}`);
+
+// recent rail
+const rec = await ev(`!!__t.q('.recent-item')`);
+if (rec) { await ev(`__t.click(__t.q('.recent-item'))`); await sleep(300); ok('recent item opens details', await ev(`!!__t.q('.details')`)); await ev(`__t.key('Escape')`); }
+
+ok('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+const leftover = await actions();
+ok('no unexpected actions left', leftover.length === 0, JSON.stringify(leftover));
+
+const failed = results.filter((x) => !x.pass);
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+r.close(); main.close();
+process.exit(failed.length ? 1 : 0);
+
+
+
