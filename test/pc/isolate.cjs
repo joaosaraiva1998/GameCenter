@@ -39,7 +39,8 @@ const STUBS = {
 // Any other channel, including ones added later, gets a recorder, so a new feature can never
 // reach the outside world from this test until it is reviewed and added here.
 // accounts:launcher only reads the launchers' account NAME files (no tokens), so it stays real.
-const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher']);
+// accounts:clipboardLogin only returns the clipboard if it is exactly a GOG login-success address.
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin']);
 // GH_TEST_LOGIN_WINDOW=1: let "Entrar" open the platform's real login page in an app window, to check
 // it opens and that closing it is harmless. Nothing is typed; a token could only land in the temp folder.
 if (process.env.GH_TEST_LOGIN_WINDOW === '1') {
