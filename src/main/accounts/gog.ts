@@ -43,7 +43,8 @@ async function requestToken(params: Record<string, string>, displayName?: string
   };
 }
 
-export const GOG_BROWSER_LOGIN = LOGIN_URL;
+// The normal GOG.com login page (layout=galaxy is the compact one made for the Galaxy client window)
+export const GOG_BROWSER_LOGIN = LOGIN_URL.replace('&layout=galaxy', '');
 
 /** Accepts the address the browser ends on (…on_login_success?code=…) or just the code. */
 export function parseGogCode(text: string): string | undefined {

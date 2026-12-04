@@ -83,7 +83,12 @@ export interface ScanResult {
   error?: string;
   notes?: string[];
   games: Game[];
+  /** Platform found on this PC but not linked by the user: `games` is empty */
+  unlinked?: { installedCount: number };
 }
+
+/** Platforms without an online login: the user links them to show their installed games */
+export const LOCAL_PLATFORMS: PlatformId[] = ['xbox', 'ea', 'ubisoft', 'battlenet', 'other'];
 
 export interface ManualGame {
   id: string;
@@ -100,6 +105,8 @@ export interface Settings {
    * nor sent back to the window.
    */
   steamApiKey?: string;
+  /** Local-only platforms the user chose to link (see LOCAL_PLATFORMS) */
+  linkedPlatforms?: PlatformId[];
   /** Minimizing or closing the window keeps Game Hub next to the clock */
   minimizeToTray?: boolean;
   /** Set by main: a Steam Web API key is saved */
@@ -138,7 +145,7 @@ export interface GameCenterApi {
   accounts(): Promise<AccountsStatus>;
   connectAccount(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
   /** Opens the platform's login page in the default browser */
-  openBrowserLogin(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
+  openBrowserLogin(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string; url?: string }>;
   /** Finishes a browser login with the code (or page text/address) the user pasted */
   submitLoginCode(id: 'epic' | 'gog', text: string): Promise<{ ok: boolean; error?: string }>;
   disconnectAccount(id: 'epic' | 'gog'): Promise<void>;

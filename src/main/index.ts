@@ -176,9 +176,10 @@ app.whenReady().then(() => {
     if (id !== 'epic' && id !== 'gog') throw new Error('Conta desconhecida');
     return id;
   };
-  ipcMain.handle('accounts:openBrowserLogin', (_e, id: unknown) =>
-    shell.openExternal(browserLoginUrl(accountId(id))).then(() => ({ ok: true }), errorResult)
-  );
+  ipcMain.handle('accounts:openBrowserLogin', (_e, id: unknown) => {
+    const url = browserLoginUrl(accountId(id));
+    return shell.openExternal(url).then(() => ({ ok: true, url }), (e) => ({ ...errorResult(e), url }));
+  });
   ipcMain.handle('accounts:submitCode', (_e, id: unknown, text: unknown) =>
     connectWithCode(accountId(id), String(text ?? '')).then(() => ({ ok: true }), errorResult)
   );

@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { LibrarySnapshot, PlatformId, ScanResult, Settings } from '../shared/types';
+import { LibrarySnapshot, LOCAL_PLATFORMS, PlatformId, ScanResult, Settings } from '../shared/types';
 import { resetRegistryCache } from './util/registry';
 import { scanSteam } from './scanners/steam';
 import { scanEpic } from './scanners/epic';
@@ -85,6 +85,12 @@ export function scanAll(): Promise<LibrarySnapshot> {
         }
       })
     );
+    // Local-only platforms show their games only after the user links them
+    const linked = new Set(settings.linkedPlatforms ?? []);
+    for (const [i, r] of results.entries()) {
+      if (!LOCAL_PLATFORMS.includes(r.platform) || linked.has(r.platform) || !r.ok || r.notFound) continue;
+      results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
+    }
     const meta = await readJson<MetaCache>('metadata.json', {});
     for (const r of results) for (const g of r.games) applyMeta(g, meta[g.id]);
     const snap: LibrarySnapshot = { scannedAt: new Date().toISOString(), results };

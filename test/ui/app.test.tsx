@@ -205,7 +205,7 @@ describe('Contas e Definições', () => {
   it('connects an Epic account through the browser and a pasted code', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    await screen.findByText('Ligadas pelo PC');
     const epicRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Epic Games'))!;
     fireEvent.click(within(epicRow).getByText('Entrar no navegador'));
     await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('epic'));
@@ -216,19 +216,28 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
   });
 
-  it('lists the platforms found on the PC as linked', async () => {
+  it('platforms without login can be linked and unlinked by the user', async () => {
+    mock = installMockApi(undefined, {}, [
+      { platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } },
+      { platform: 'ubisoft', ok: true, notFound: true, games: [] }
+    ]);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
-    const row = (name: RegExp) => [...document.querySelectorAll('.account')].find((a) => name.test(a.textContent ?? ''))!;
-    expect(row(/^Battle\.net/).textContent).toContain('Ainda não procurei');
+    await screen.findByText('Ligadas pelo PC');
+    const row = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => name.test(a.textContent ?? ''))!;
+    expect(row(/^Battle\.net/).textContent).toContain('Não ligado · encontrei o launcher e 1 jogo instalado');
+    expect((within(row(/^Ubisoft/)).getByText('Ligar') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar'));
+    await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual(['battlenet']));
+    fireEvent.click(await within(row(/^Battle\.net/)).findByText('Desligar'));
+    await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual([]));
   });
 
   it('Steam works like Epic: browser sign-in, then paste the key', async () => {
     mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    await screen.findByText('Ligadas pelo PC');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
     fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
     await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
@@ -245,7 +254,7 @@ describe('Contas e Definições', () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    await screen.findByText('Ligadas pelo PC');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
     expect(steamRow.textContent).toContain('Ligado como 76561197960287930');
     expect(steamRow.querySelector('input')).toBeNull(); // the saved key is never shown

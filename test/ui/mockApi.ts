@@ -38,13 +38,13 @@ export function sampleGames(): Game[] {
   ];
 }
 
-export function installMockApi(games = sampleGames(), settings: Partial<Settings> = {}) {
+export function installMockApi(games = sampleGames(), settings: Partial<Settings> = {}, extra: LibrarySnapshot['results'] = []) {
   let current: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [], ...settings };
   const byPlatform = new Map<string, Game[]>();
   for (const g of games) byPlatform.set(g.platform, [...(byPlatform.get(g.platform) ?? []), g]);
   const snap: LibrarySnapshot = {
     scannedAt: '2026-12-03T23:00:00Z',
-    results: [...byPlatform].map(([platform, gs]) => ({ platform: platform as Game['platform'], ok: true, games: gs }))
+    results: [...[...byPlatform].map(([platform, gs]) => ({ platform: platform as Game['platform'], ok: true, games: gs })), ...extra]
   };
   const api = {
     getLibrary: vi.fn(async () => snap),

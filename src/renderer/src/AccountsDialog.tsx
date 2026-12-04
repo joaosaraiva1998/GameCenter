@@ -21,12 +21,13 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
 ];
 
 /** Text for a platform without online login, from the last scan. */
-export function localStatus(r: ScanResult | undefined): { found: boolean; text: string } {
+export function localStatus(r: ScanResult | undefined, linked: boolean): { found: boolean; text: string } {
   if (!r) return { found: false, text: 'Ainda não procurei. Carrega em Atualizar.' };
   if (!r.ok) return { found: false, text: `Erro ao procurar: ${r.error ?? 'desconhecido'}` };
   if (r.notFound) return { found: false, text: 'Não encontrada neste PC.' };
-  const n = r.games.filter((g) => g.installed).length;
-  return { found: true, text: `Ligada neste PC · ${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}` };
+  const n = r.unlinked ? r.unlinked.installedCount : r.games.filter((g) => g.installed).length;
+  const jogos = `${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}`;
+  return { found: true, text: linked ? `Ligado neste PC · ${jogos}` : `Não ligado · encontrei o launcher e ${jogos}` };
 }
 
 export function AccountsDialog({ settings, results, onClose, onChanged }: Props) {
@@ -62,6 +63,14 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     await window.gameCenter.disconnectAccount(id);
     await refresh();
     setChanged(true);
+  };
+
+  const toggleLocal = (id: PlatformId, name: string, on: boolean) => {
+    if (!on && !window.confirm(`Desligar ${name}? Os jogos dela deixam de aparecer no Game Hub. Não é apagado nada no launcher.`)) return;
+    const cur = new Set(settings.linkedPlatforms ?? []);
+    if (on) cur.add(id);
+    else cur.delete(id);
+    onChanged({ ...settings, linkedPlatforms: [...cur] });
   };
 
   const steamLinked = !!settings.hasSteamApiKey && !removeKey && !!(settings.steamId || status.steamDetectedId);
@@ -108,12 +117,21 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
   // Browser login: open the page, then the user pastes the code shown at the end
   const [pasting, setPasting] = useState<null | 'epic' | 'gog'>(null);
+  const [loginUrl, setLoginUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyLink = async () => {
+    if (!loginUrl) return;
+    await navigator.clipboard.writeText(loginUrl).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
   const [code, setCode] = useState('');
   const openBrowser = async (id: 'epic' | 'gog') => {
     setError(null);
     setCode('');
     const r = await window.gameCenter.openBrowserLogin(id);
-    if (!r.ok) return setError(r.error ?? 'Não consegui abrir o navegador');
+    setLoginUrl(r.url ?? null);
+    if (!r.ok) setError('Não consegui abrir o navegador. Usa "Copiar link" e abre-o tu.');
     setPasting(id);
   };
   const submitCode = async (id: 'epic' | 'gog') => {
@@ -129,8 +147,8 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   const HELP = {
-    epic: 'Depois de entrares, a página mostra um texto com "authorizationCode". Copia esse texto todo (ou só o código) e cola aqui.',
-    gog: 'Depois de entrares, a página fica em branco. Copia o endereço completo da barra do navegador e cola aqui.'
+    epic: 'Abri o login da Epic no teu navegador. Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
+    gog: 'Abri o login do GOG no teu navegador. Depois de entrares, a página fica em branco: é normal. Copia o endereço completo da barra do navegador (começa por embed.gog.com/on_login_success) e cola aqui.'
   };
 
   // Plain function (not a component) so the rows are not remounted on every render
@@ -164,6 +182,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 </button>
               </div>
               <button className="link small" onClick={() => openBrowser(id)}>Abrir outra vez no navegador</button>
+              {loginUrl && (
+                <>
+                  {' · '}
+                  <button className="link small" onClick={copyLink}>{copied ? 'Link copiado' : 'Não abriu? Copiar link'}</button>
+                </>
+              )}
               {' · '}
               <button className="link small" onClick={() => { setPasting(null); connect(id); }}>Entrar numa janela da app</button>
             </div>
@@ -249,13 +273,14 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         {accountRow('epic', 'Epic Games')}
         {accountRow('gog', 'GOG')}
 
-        <h3>Ligadas pelo PC (só jogos instalados)</h3>
+        <h3>Ligadas pelo PC</h3>
         <p className="muted small">
-          Estas plataformas não deixam outras apps ler a biblioteca da conta. Ficam ligadas sozinhas quando o launcher está
-          instalado neste PC, e mostro os jogos que tens instalados.
+          Estas plataformas não deixam outras apps entrar na conta nem ler a biblioteca online. Ao ligar, mostro os jogos
+          que tens instalados pelo launcher delas neste PC; nada sai do teu PC.
         </p>
         {LOCAL_ONLY.map((p) => {
-          const st = localStatus(results.find((r) => r.platform === p.id));
+          const linked = (settings.linkedPlatforms ?? []).includes(p.id);
+          const st = localStatus(results.find((r) => r.platform === p.id), linked);
           return (
             <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
               <span className={`dot ${p.id}`} />
@@ -263,7 +288,15 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 <div className="account-name">{p.name}</div>
                 <div className="muted small">{st.text}</div>
               </div>
-              {st.found && <span className="status on">Ligada</span>}
+              {linked ? (
+                <button className="ghost" onClick={() => toggleLocal(p.id, p.name, false)}>
+                  Desligar
+                </button>
+              ) : (
+                <button className="primary" disabled={!st.found} title={st.found ? undefined : 'Instala o launcher desta plataforma primeiro'} onClick={() => toggleLocal(p.id, p.name, true)}>
+                  Ligar
+                </button>
+              )}
             </div>
           );
         })}
