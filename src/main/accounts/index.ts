@@ -1,3 +1,4 @@
+import { session } from 'electron';
 import { AccountsStatus, ScanResult } from '../../shared/types';
 import { applyEpicVersions, mergeOnline } from './merge';
 import { detectSteamId } from '../scanners/steam';
@@ -22,6 +23,12 @@ export async function connectWithCode(id: 'epic' | 'gog', text: string): Promise
 
 export async function disconnect(id: 'epic' | 'gog'): Promise<void> {
   await (id === 'epic' ? logoutEpic() : logoutGog());
+  await clearLoginData(id);
+}
+
+/** Wipes anything the login pages may have stored (also from older versions that kept it on disk). */
+export async function clearLoginData(id: 'epic' | 'gog'): Promise<void> {
+  for (const p of [`${id}-login`, `persist:${id}-login`]) await session.fromPartition(p).clearStorageData().catch(() => undefined);
 }
 
 export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {

@@ -222,6 +222,27 @@ describe('Contas e Definições', () => {
     expect(row(/^Battle\.net/).textContent).toContain('Ainda não procurei');
   });
 
+  it('"Desligar Steam" removes the key and the SteamID', async () => {
+    mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    fireEvent.click(await screen.findByText('Desligar Steam'));
+    fireEvent.click(screen.getByText('Concluído'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: '', steamId: '' })));
+  });
+
+  it('disconnecting Epic asks first and only then logs out', async () => {
+    mock = installMockApi();
+    mock.api.accounts.mockResolvedValue({ epic: { displayName: 'joao' } } as never);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(await screen.findByText('Desligar'));
+    expect(mock.api.disconnectAccount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Desligar'));
+    await waitFor(() => expect(mock.api.disconnectAccount).toHaveBeenCalledWith('epic'));
+  });
+
   it('never shows the saved Steam key', async () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true });
     await renderApp();

@@ -68,7 +68,8 @@ export async function loginGogWithCode(text: string): Promise<Token> {
 export async function loginGog(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,
-    partition: 'persist:gog-login',
+    // In-memory session: no cookies or passwords from the login page are kept on disk
+    partition: 'gog-login',
     title: 'Entrar no GOG',
     capture: (url) => {
       if (!url.startsWith('https://embed.gog.com/on_login_success')) return undefined;

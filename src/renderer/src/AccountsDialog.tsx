@@ -58,6 +58,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   const disconnect = async (id: 'epic' | 'gog') => {
+    if (!window.confirm('Desligar esta conta? A sessão é apagada deste PC e terminada na plataforma. Para voltar a ligar, tens de fazer login outra vez.')) return;
     await window.gameCenter.disconnectAccount(id);
     await refresh();
     setChanged(true);
@@ -74,6 +75,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
   const close = () => {
     const keyChange = apiKey.trim() ? apiKey.trim() : removeKey ? '' : undefined;
+    if (removeKey) setChanged(true);
     const steamChanged = keyChange !== undefined || steamId !== (settings.steamId ?? '');
     if (steamChanged) onChanged({ ...settings, steamApiKey: keyChange, steamId: steamId.trim() });
     else if (changed) onChanged();
@@ -175,6 +177,18 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 ? 'Ligado: mostro a biblioteca completa'
                 : 'Precisa de uma Web API key para mostrar os jogos por instalar'}
             </div>
+            {settings.hasSteamApiKey && !removeKey && (
+              <button
+                className="ghost steam-logout"
+                onClick={() => {
+                  setRemoveKey(true);
+                  setApiKey('');
+                  setSteamId('');
+                }}
+              >
+                Desligar Steam
+              </button>
+            )}
             <div className="steam-fields">
               <label className="field">
                 SteamID

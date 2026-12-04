@@ -1,7 +1,7 @@
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
 import { onLibraryUpdated } from './library';
@@ -141,6 +141,10 @@ function registerArtProtocol(): void {
 }
 
 app.whenReady().then(() => {
+  // Older versions kept the login pages' cookies on disk; the tokens (encrypted) are all we need.
+  void session.fromPartition('persist:epic-login').clearStorageData().catch(() => undefined);
+  void session.fromPartition('persist:gog-login').clearStorageData().catch(() => undefined);
+  void session.fromPartition('persist:steam-login').clearStorageData().catch(() => undefined);
   registerArtProtocol();
   onLibraryUpdated((snap) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('library:updated', snap)));
   ipcMain.handle('library:get', () => getCachedLibrary());
@@ -174,7 +178,7 @@ app.whenReady().then(() => {
   ipcMain.handle('accounts:submitCode', (_e, id: unknown, text: unknown) =>
     connectWithCode(accountId(id), String(text ?? '')).then(() => ({ ok: true }), errorResult)
   );
-  ipcMain.handle('accounts:disconnect', (_e, id: 'epic' | 'gog') => disconnect(id));
+  ipcMain.handle('accounts:disconnect', (_e, id: unknown) => disconnect(accountId(id)));
   ipcMain.handle('steam:keepUpdated', async (_e, appIds?: string[]) => {
     const r = await keepSteamGamesUpdated(Array.isArray(appIds) ? appIds.map(String) : undefined).catch((e) => ({ ok: false, changed: 0, error: (e as Error).message }));
     if (r.ok && r.changed) setTimeout(() => void scanAll(), 15000);

@@ -68,7 +68,8 @@ export async function loginEpicWithCode(text: string): Promise<Token> {
 export async function loginEpic(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,
-    partition: 'persist:epic-login',
+    // In-memory session: no cookies or passwords from the login page are kept on disk
+    partition: 'epic-login',
     title: 'Entrar na Epic Games',
     capture: async (url, win) => {
       if (!url.startsWith('https://www.epicgames.com/id/api/redirect')) return undefined;
@@ -145,7 +146,17 @@ export async function epicAccount(): Promise<{ displayName: string } | undefined
   return t && { displayName: t.displayName };
 }
 
-export const logoutEpic = () => setToken('epic', undefined);
+/** Ends the session at Epic too (best effort), then forgets it on this PC. */
+export async function logoutEpic(): Promise<void> {
+  const t = await getToken('epic');
+  if (t) {
+    await fetch(`https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/sessions/kill/${t.accessToken}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${t.accessToken}` }
+    }).catch(() => undefined);
+  }
+  await setToken('epic', undefined);
+}
 
 const ASSETS = 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/public/assets/Windows?label=Live';
 
