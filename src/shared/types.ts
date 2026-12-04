@@ -149,6 +149,8 @@ export interface AccountsStatus {
 }
 
 export interface GameCenterApi {
+  /** Installed app version (from package.json) */
+  version: string;
   getLibrary(): Promise<LibrarySnapshot>;
   rescan(): Promise<LibrarySnapshot>;
   /** Called when covers and genres arrive after a scan. Returns an unsubscribe function. */

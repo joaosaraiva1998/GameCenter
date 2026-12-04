@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { GameCenterApi } from '../shared/types';
 
 const api: GameCenterApi = {
+  version: String(ipcRenderer.sendSync('app:version')),
   getLibrary: () => ipcRenderer.invoke('library:get'),
   rescan: () => ipcRenderer.invoke('library:rescan'),
   onLibraryUpdated: (cb) => {

@@ -96,6 +96,7 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
         )}
 
         <div className="dialog-actions">
+          <span className="app-version muted small">Game Hub v{window.gameCenter.version}</span>
           <button className="ghost" onClick={onClose}>Cancelar</button>
           <button className="primary" onClick={() => onSave(s)}>Guardar e atualizar</button>
         </div>

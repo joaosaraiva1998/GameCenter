@@ -62,6 +62,7 @@ export function installMockApi(games = sampleGames(), settings: Partial<Settings
     steamSignIn: vi.fn(async () => ({ ok: false })),
     steamKeepUpdated: vi.fn(async (ids?: string[]) => ({ ok: true, changed: ids?.length ?? 1 })),
     launcherAccount: vi.fn(async (id: string) => (id === 'battlenet' ? { signedIn: true, name: 'j***@gmail.com', open: { kind: 'url', url: 'battlenet://' } } : { signedIn: false, open: { kind: 'url', url: 'origin2://' } })),
+    version: '0.0.0-test',
     clipboardLogin: vi.fn(async () => null),
   };
   (window as unknown as { gameCenter: GameCenterApi }).gameCenter = api as unknown as GameCenterApi;

@@ -1,14 +1,14 @@
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
-import { rm } from 'node:fs/promises';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, screen, shell } from 'electron';
+import { rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { ART_SCHEME, ArtKind, findSteamArt } from './steamArt';
 import { onLibraryUpdated } from './library';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Action, LOCAL_PLATFORMS, PlatformId, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
@@ -89,10 +89,50 @@ function keepGameCenterData(): void {
   if (existsSync(legacy)) app.setPath('userData', legacy);
 }
 
+interface WindowState { width: number; height: number; x?: number; y?: number; maximized?: boolean }
+const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+
+/** Size and position from the last session, if it still fits on a connected screen. */
+function loadWindowState(): WindowState {
+  const def: WindowState = { width: 1400, height: 900 };
+  try {
+    const s = JSON.parse(readFileSync(windowStateFile(), 'utf8')) as WindowState;
+    if (!(s.width >= 900 && s.height >= 600)) return def;
+    const visible =
+      s.x === undefined ||
+      screen.getAllDisplays().some((d) => {
+        const a = d.workArea;
+        return s.x! + 100 > a.x && s.x! < a.x + a.width - 100 && s.y! >= a.y - 10 && s.y! < a.y + a.height - 100;
+      });
+    return visible ? s : { width: s.width, height: s.height, maximized: s.maximized };
+  } catch {
+    return def;
+  }
+}
+
+function trackWindowState(win: BrowserWindow): void {
+  let t: NodeJS.Timeout | undefined;
+  const save = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (win.isDestroyed() || win.isMinimized()) return;
+      const b = win.getNormalBounds();
+      void writeFile(windowStateFile(), JSON.stringify({ ...b, maximized: win.isMaximized() })).catch(() => undefined);
+    }, 500);
+  };
+  win.on('resize', save);
+  win.on('move', save);
+  win.on('maximize', save);
+  win.on('unmaximize', save);
+}
+
 function createWindow(): BrowserWindow {
+  const state = loadWindowState();
   const win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width: state.width,
+    height: state.height,
+    x: state.x,
+    y: state.y,
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#0f1117',
@@ -113,6 +153,8 @@ function createWindow(): BrowserWindow {
   });
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  if (state.maximized) win.maximize();
+  trackWindowState(win);
   attachTrayBehaviour(win);
   void getSettings().then((s) => setupTray(win, !!s.minimizeToTray));
   return win;
@@ -143,6 +185,17 @@ function registerArtProtocol(): void {
     return net.fetch(pathToFileURL(file).toString());
   });
 }
+
+// One Game Hub at a time: opening it again (or from the installer) brings the open window back
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  win.show();
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+ipcMain.on('app:version', (e) => (e.returnValue = app.getVersion()));
 
 app.whenReady().then(() => {
   // Older versions kept the login pages' cookies and caches on disk; logins now use
