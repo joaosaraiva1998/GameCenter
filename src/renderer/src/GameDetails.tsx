@@ -101,7 +101,19 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
               .map(([k, v]) => (
                 <div key={k}>
                   <dt>{k}</dt>
-                  <dd>{v}</dd>
+                  {k === 'Pasta' ? (
+                    // Paths break only after a "\", never in the middle of a folder name
+                    <dd className="path" title={v!}>
+                      {v!.split(/(?<=[\\/])/).map((part, i) => (
+                        <span key={i}>
+                          {part}
+                          <wbr />
+                        </span>
+                      ))}
+                    </dd>
+                  ) : (
+                    <dd>{v}</dd>
+                  )}
                 </div>
               ))}
           </dl>

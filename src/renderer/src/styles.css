@@ -87,7 +87,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 }
 .search:focus-within { border-color: var(--accent); color: var(--text); }
 .search input { border: 0; background: none; padding: 10px 0; flex: 1; }
-.topbar-stats { grid-column: 3; justify-self: end; text-align: right; }
+.topbar-stats { grid-column: 3; justify-self: end; text-align: right; white-space: nowrap; }
+/* On narrower windows only the counts, so the line never wraps */
+@media (max-width: 1400px) { .stats-time { display: none; } }
 .content { flex: 1; overflow-y: auto; overflow-x: hidden; }
 
 /* ---------- buttons ---------- */
@@ -316,6 +318,8 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 24px; margin: 0 0 18px; }
 .facts dt { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .facts dd { margin: 0; font-weight: 600; word-break: break-word; }
+.facts dd.path { word-break: normal; overflow-wrap: anywhere; }
+.facts div:has(> dd.path) { grid-column: 1 / -1; }
 .details-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 
 .genre-chips { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; align-items: center; }
@@ -341,8 +345,11 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .genre-chips { margin: 4px 0 14px; position: relative; z-index: 1; }
 .filter-bar { z-index: 6; background: var(--bg-2); }
 
-.rail-recent { margin-top: 14px; padding-top: 12px; border-top: 1px solid #23262d; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
-.rail-section { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 0 6px 6px; white-space: nowrap; opacity: 0; height: 0; overflow: hidden; }
+.rail-recent { margin: 14px 0 10px; padding-top: 12px; border-top: 1px solid #23262d; display: flex; flex-direction: column; overflow: hidden; min-height: 0; flex: 0 1 auto; }
+/* The title stays put; only the games scroll, without a visible scrollbar */
+.recent-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: none; }
+.recent-list::-webkit-scrollbar { display: none; }
+.rail-section { flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 0 6px 6px; white-space: nowrap; opacity: 0; height: 0; overflow: hidden; }
 .rail.open .rail-section { opacity: 1; height: auto; }
 .rail .recent-item { padding: 5px 6px; gap: 10px; }
 .recent-cover { width: 36px; height: 48px; border-radius: 4px; object-fit: cover; flex: none; }
@@ -441,3 +448,5 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .paste-code .links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .account-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .xbox-played { margin-top: 6px; align-items: flex-start; gap: 8px; }
+/* Wide pictures (logos) in tall boxes: whole and centred on a dark background, not cropped */
+img.fit { object-fit: contain !important; object-position: center !important; background: #0b0d12; }

@@ -25,8 +25,9 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
     const r = results.find((x) => x.platform === p);
     if (!r) return '—';
     if (!r.ok) return `Erro: ${r.error}`;
-    if (r.notFound) return 'Não encontrado neste PC';
-    return `${r.games.length} jogos`;
+    if (p === 'manual') return r.games.length ? `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}` : 'Nenhum jogo adicionado';
+    if (r.notFound) return 'Não encontrada neste PC';
+    return `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}`;
   };
 
   const togglePlatform = (p: PlatformId) =>
@@ -89,7 +90,7 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           <div className="row">
             <input
               className="grow"
-              placeholder="Capa (opcional): endereço da imagem ou escolhe uma foto"
+              placeholder="Capa (opcional): endereço ou foto"
               value={cover.startsWith('ghimg://') ? 'Foto escolhida do PC' : cover}
               readOnly={cover.startsWith('ghimg://')}
               onChange={(e) => setCover(e.target.value)}

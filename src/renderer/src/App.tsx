@@ -241,15 +241,17 @@ export function App() {
         {recent.length > 0 && (
           <div className="rail-recent">
             <div className="rail-section">Jogados recentemente</div>
-            {recent.map((g) => (
-              <button key={g.id} className="recent-item" title={`${g.title} · duplo clique para jogar`} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
-                <Cover game={g} className="recent-cover" />
-                <span className="recent-text">
-                  <span className="recent-title">{g.title}</span>
-                  <span className="recent-when">{timeAgo(playedAt(g))}</span>
-                </span>
-              </button>
-            ))}
+            <div className="recent-list">
+              {recent.map((g) => (
+                <button key={g.id} className="recent-item" title={`${g.title} · duplo clique para jogar`} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
+                  <Cover game={g} className="recent-cover" />
+                  <span className="recent-text">
+                    <span className="recent-title">{g.title}</span>
+                    <span className="recent-when">{timeAgo(playedAt(g))}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <div className="rail-spacer" />
@@ -280,7 +282,9 @@ export function App() {
           {view === 'library' && (
             <div className="topbar-stats muted small">
               {installed.length} instalados · {visibleGames.length - installed.length} por instalar
-              {lib.scannedAt && !scanning && ` · atualizado às ${new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`}
+              {lib.scannedAt && !scanning && (
+                <span className="stats-time"> · atualizado às {new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span>
+              )}
             </div>
           )}
         </header>

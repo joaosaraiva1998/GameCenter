@@ -30,7 +30,7 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
 export function localStatus(r: ScanResult | undefined, linked: boolean, account?: string): { found: boolean; text: string } {
   if (!r) return { found: false, text: 'Ainda não procurei. Carrega em Atualizar.' };
   if (!r.ok) return { found: false, text: `Erro ao procurar: ${r.error ?? 'desconhecido'}` };
-  if (r.notFound) return { found: false, text: 'Não encontrada neste PC.' };
+  if (r.notFound) return { found: false, text: linked ? 'Ligada, mas o launcher já não está instalado neste PC.' : 'Não encontrada neste PC.' };
   const n = r.unlinked ? r.unlinked.installedCount : r.games.filter((g) => g.installed).length;
   const jogos = `${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}`;
   return {

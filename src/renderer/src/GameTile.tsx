@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
 import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
@@ -51,9 +51,30 @@ export function Cover({ game, className }: { game: Game; className?: string }) {
   const sources = [game.coverUrl, ...(game.coverFallbacks ?? [])].filter((u): u is string => !!u);
   const key = sources.join('|');
   const [i, setI] = useState(0);
-  useEffect(() => setI(0), [key]);
+  const [fit, setFit] = useState(false);
+  useEffect(() => {
+    setI(0);
+    setFit(false);
+  }, [key]);
+  // A wide picture (e.g. a logo from Wikipedia) in a tall box is shown whole instead of cropped
+  const onLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    const box = img.clientWidth / Math.max(1, img.clientHeight);
+    const pic = img.naturalWidth / Math.max(1, img.naturalHeight);
+    setFit(box > 0 && pic / box > 1.8);
+  };
   if (i < sources.length)
-    return <img className={className} src={sources[i]} alt="" loading="lazy" draggable={false} onError={() => setI((n) => n + 1)} />;
+    return (
+      <img
+        className={`${className ?? ''}${fit ? ' fit' : ''}`}
+        src={sources[i]}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onLoad={onLoad}
+        onError={() => setI((n) => n + 1)}
+      />
+    );
   const h = hue(game.title);
   return (
     <div className={`placeholder ${className ?? ''}`} style={{ background: `linear-gradient(160deg, hsl(${h} 40% 30%), hsl(${(h + 60) % 360} 45% 12%))` }}>
