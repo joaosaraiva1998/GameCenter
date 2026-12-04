@@ -4,7 +4,7 @@
 // 2. Starts Game Hub from the built files (out/) through test/pc/isolate.cjs.
 // 3. Runs test/pc/smoke.mjs against it, then closes it and deletes the temp folder.
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,13 @@ mkdirSync(data);
 const real = path.join(process.env.APPDATA ?? '', 'Game Center');
 for (const f of ['library.json', 'settings.json', 'metadata.json']) {
   if (existsSync(path.join(real, f))) copyFileSync(path.join(real, f), path.join(data, f));
+}
+// The copy starts with no launcher linked, so the Ligar flow can be tested from scratch.
+const sf = path.join(data, 'settings.json');
+if (existsSync(sf)) {
+  const s = JSON.parse(readFileSync(sf, 'utf8'));
+  delete s.linkedPlatforms;
+  writeFileSync(sf, JSON.stringify(s, null, 2));
 }
 
 const env = {

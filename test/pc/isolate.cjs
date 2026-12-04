@@ -38,7 +38,8 @@ const STUBS = {
 // Only these channels keep the app's real handler (they read/write the temp data folder or scan).
 // Any other channel, including ones added later, gets a recorder, so a new feature can never
 // reach the outside world from this test until it is reviewed and added here.
-const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status']);
+// accounts:launcher only reads the launchers' account NAME files (no tokens), so it stays real.
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher']);
 // Wrappers around real handlers, for checks that need to see or fake their data.
 globalThis.__fakeAccounts = null; // e.g. { epic: { displayName: 'Teste', accountId: 'x' } } to show a connected row
 const WRAP = {

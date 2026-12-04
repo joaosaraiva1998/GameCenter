@@ -359,10 +359,62 @@ for (const name of ['Steam', 'Epic Games', 'GOG', 'Xbox / Microsoft Store', 'EA 
   const t = await rowText(name);
   ok(`Contas: row "${name}"`, !!t, t ?? 'missing');
 }
-for (const [name, p] of [['EA app', 'ea'], ['Battle.net', 'battlenet']]) {
-  const n = lib.filter((g) => g.platform === p && g.installed).length;
+// Launcher accounts (EA, Ubisoft, Battle.net, Hytale): Ligar → confirmation with the session found
+// on this PC (names only; emails masked) → nothing linked until "Ligar esta conta".
+const linkedNow = async () => JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`)).linkedPlatforms ?? [];
+const LAUNCHERS = [['EA app', 'ea'], ['Ubisoft Connect', 'ubisoft'], ['Battle.net', 'battlenet'], ['Outros launchers (ex.: Hytale)', 'other']];
+const rowSel = (name) => `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === ${JSON.stringify(name)})`;
+const launcherSeen = {};
+ok('Launchers: nothing linked at the start of the copy', (await linkedNow()).length === 0, JSON.stringify(await linkedNow()));
+for (const [name, p] of LAUNCHERS) {
+  const hasBtn = await ev(`!!([...(${rowSel(name)})?.querySelectorAll('button') ?? []].find((b) => b.textContent.trim() === 'Ligar' && !b.disabled))`);
+  if (!hasBtn) { ok(`${name}: Ligar`, true, 'launcher not installed here, skipped'); continue; }
+  await actions();
+  await ev(`[...(${rowSel(name)}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar').click(); true`); await sleep(700);
+  const box = await ev(`(${rowSel(name)}).querySelector('.paste-code')?.innerText.replace(/\\n/g, ' / ') ?? null`);
+  const found = !!box && box.includes('Encontrei a sessão');
+  launcherSeen[p] = found;
+  ok(`${name}: Ligar shows the launcher session or how to sign in`, !!box && (found || box.includes('Não encontrei nenhuma sessão')), box?.slice(0, 160));
+  ok(`${name}: no full email on screen`, !/[A-Za-z0-9._%+-]{2,}@/.test(box ?? ''), '');
+  ok(`${name}: nothing linked before confirming`, !(await linkedNow()).includes(p) && (await actions()).length === 0);
+  // Cancelar first: still nothing linked
+  await ev(`[...(${rowSel(name)}).querySelectorAll('.paste-code button')].find((b) => b.textContent.trim() === 'Cancelar').click(); true`); await sleep(300);
+  ok(`${name}: Cancelar links nothing`, !(await linkedNow()).includes(p) && !(await ev(`!!(${rowSel(name)}).querySelector('.paste-code')`)));
+}
+// confirm the ones that have a session
+for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
+  await ev(`[...(${rowSel(name)}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar').click(); true`); await sleep(600);
+  await ev(`[...(${rowSel(name)}).querySelectorAll('.paste-code button')].find((b) => b.textContent.includes('Ligar esta conta')).click(); true`); await sleep(500);
+}
+await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(800);
+const linkedAfter = await linkedNow();
+const libAfter = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
+for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
+  const n = libAfter.filter((g) => g.platform === p && g.installed).length;
   const t = (await rowText(name)) ?? '';
-  ok(`Contas: ${name} status shows ${n} installed`, n === 0 || t.includes(`${n} jogo`), t);
+  ok(`${name}: "Ligar esta conta" links it`, linkedAfter.includes(p), JSON.stringify(linkedAfter));
+  const rowN = Number(t.match(/(\d+) jogos? instalados?/)?.[1] ?? -1);
+  ok(`${name}: row says "Ligado como …" and its games appear in the library`, t.includes('Ligado como') && rowN === n, `${t.replace(/[A-Za-z0-9]@/, '?@')} · ${n} in library`);
+}
+// optional screenshot of Contas (GH_TEST_SHOT=path.png)
+if (process.env.GH_TEST_SHOT) { await r.send('Page.enable'); const { writeFileSync } = await import('node:fs'); writeFileSync(process.env.GH_TEST_SHOT, Buffer.from((await r.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+// Desligar one of them asks and removes its games
+const firstLinked = LAUNCHERS.find(([, p]) => launcherSeen[p]);
+if (firstLinked) {
+  const [name, p] = firstLinked;
+  await ev(`(() => { window.__confirmText = null; window.confirm = (t) => { window.__confirmText = t; return true; }; [...(${rowSel(name)}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Desligar').click(); return true; })()`); await sleep(600);
+  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000); await sleep(600);
+  const libOff = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
+  ok(`${name}: Desligar asks, unlinks and hides its games`, !!(await ev(`window.__confirmText`)) && !(await linkedNow()).includes(p) && libOff.filter((g) => g.platform === p).length === 0, await ev(`window.__confirmText`));
+}
+// GOG / Xbox help explains how to copy the blank page's address
+for (const [name, id] of [['GOG', 'gog'], ['Xbox / Microsoft Store', 'xbox']]) {
+  const btn = `[...(${rowSel(name)})?.querySelectorAll('button') ?? []].find((b) => b.textContent.includes('Entrar no navegador'))`;
+  if (!(await ev(`!!(${btn})`))) { ok(`${name}: help text`, false, 'no Entrar no navegador button'); continue; }
+  await ev(`(${btn}).click(); true`); await sleep(500);
+  a = await actions();
+  const help = await ev(`(${rowSel(name)}).querySelector('.paste-code')?.innerText ?? ''`);
+  ok(`${name}: browser login recorded and help mentions Ctrl+L / Ctrl+C`, a.some((x) => x.kind === 'openBrowserLogin' && x.id === id) && help.includes('Ctrl+L') && help.includes('Ctrl+C'), help.slice(0, 140).replace(/\n/g, ' / '));
 }
 ok('Contas: page text has no key-like strings', await ev(`!/[A-F0-9]{32}/.test(__t.q('.overlay').innerText)`));
 // browser login (recorded: no browser opens, no code is exchanged)
@@ -371,10 +423,10 @@ if (await ev(`(${epicBtn})?.textContent.includes('Entrar no navegador') ?? false
   await ev(`(${epicBtn}).click(); true`); await sleep(400);
   a = await actions();
   ok('Contas: Epic "Entrar no navegador" asks for the browser login', a.length === 1 && a[0].kind === 'openBrowserLogin' && a[0].id === 'epic', JSON.stringify(a));
-  const paste = `__t.q('.overlay .paste-code input')`;
+  const paste = `(${rowSel('Epic Games')}).querySelector('.paste-code input')`;
   ok('Contas: paste box appears and is a password field', await ev(`(${paste})?.type === 'password'`));
   await ev(`__t.type(${paste}, 'not-a-real-code-123'); true`); await sleep(150);
-  await ev(`__t.click(__t.byText('.overlay .paste-code button', 'Concluir'))`); await sleep(500);
+  await ev(`[...(${rowSel('Epic Games')}).querySelectorAll('.paste-code button')].find((b) => b.textContent.includes('Concluir')).click(); true`); await sleep(500);
   a = await actions();
   ok('Contas: pasted code is sent once (recorder keeps only its length)', a.length === 1 && a[0].kind === 'submitCode' && a[0].id === 'epic' && a[0].length === 19, JSON.stringify(a));
   ok('Contas: paste box cleared after submit', await ev(`(${paste})?.value === ''`));
