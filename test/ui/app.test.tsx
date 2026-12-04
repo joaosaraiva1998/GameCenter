@@ -232,7 +232,8 @@ describe('Contas e Definições', () => {
   it('platforms without login can be linked and unlinked by the user', async () => {
     mock = installMockApi(undefined, {}, [
       { platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } },
-      { platform: 'ubisoft', ok: true, notFound: true, games: [] }
+      { platform: 'ubisoft', ok: true, notFound: true, games: [] },
+      { platform: 'ea', ok: true, games: [], unlinked: { installedCount: 1 } }
     ]);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
@@ -241,9 +242,19 @@ describe('Contas e Definições', () => {
     expect(row(/^Battle\.net/).textContent).toContain('Não ligado · encontrei o launcher e 1 jogo instalado');
     expect((within(row(/^Ubisoft/)).getByText('Ligar') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar'));
+    // Uses the account signed into the launcher, and only after the user confirms
+    expect(await within(row(/^Battle\.net/)).findByText('j***@gmail.com')).toBeTruthy();
+    expect(mock.settings().linkedPlatforms ?? []).toEqual([]);
+    fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar esta conta'));
     await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual(['battlenet']));
+    await waitFor(() => expect(row(/^Battle\.net/).textContent).toContain('Ligado como j***@gmail.com'));
     fireEvent.click(await within(row(/^Battle\.net/)).findByText('Desligar'));
     await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual([]));
+    // Without a session in the launcher: open it, never link on its own
+    fireEvent.click(within(row(/^EA app/)).getByText('Ligar'));
+    fireEvent.click(await within(row(/^EA app/)).findByText('Abrir o launcher'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'origin2://' }));
+    expect(mock.settings().linkedPlatforms).toEqual([]);
   });
 
   it('Steam works like Epic: browser sign-in, then paste the key', async () => {

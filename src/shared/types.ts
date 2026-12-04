@@ -129,6 +129,15 @@ export interface LibrarySnapshot {
 /** Platforms with a browser login in Contas */
 export type OnlineAccountId = 'epic' | 'gog' | 'xbox';
 
+/** The account signed into a launcher on this PC (EA, Ubisoft, Battle.net, Hytale). Only the name, never tokens. */
+export interface LauncherAccount {
+  signedIn: boolean;
+  /** Display name, with emails masked */
+  name?: string;
+  /** Opens the launcher so the user can sign in there */
+  open?: Action;
+}
+
 export interface AccountsStatus {
   epic?: { displayName: string };
   gog?: { displayName: string };
@@ -153,6 +162,8 @@ export interface GameCenterApi {
   /** Finishes a browser login with the code (or page text/address) the user pasted */
   submitLoginCode(id: OnlineAccountId, text: string): Promise<{ ok: boolean; error?: string }>;
   disconnectAccount(id: OnlineAccountId): Promise<void>;
+  /** The account signed into that platform's launcher on this PC */
+  launcherAccount(id: PlatformId): Promise<LauncherAccount>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
   /** Starts pending Steam updates now (all, or the given app ids). Restarts Steam. */
   steamKeepUpdated(appIds?: string[]): Promise<{ ok: boolean; changed: number; error?: string }>;

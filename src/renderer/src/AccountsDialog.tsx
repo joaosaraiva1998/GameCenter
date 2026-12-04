@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccountsStatus, OnlineAccountId, PlatformId, ScanResult, Settings } from '../../shared/types';
+import { AccountsStatus, LauncherAccount, OnlineAccountId, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
   settings: Settings;
@@ -20,13 +20,16 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
 ];
 
 /** Text for a platform without online login, from the last scan. */
-export function localStatus(r: ScanResult | undefined, linked: boolean): { found: boolean; text: string } {
+export function localStatus(r: ScanResult | undefined, linked: boolean, account?: string): { found: boolean; text: string } {
   if (!r) return { found: false, text: 'Ainda não procurei. Carrega em Atualizar.' };
   if (!r.ok) return { found: false, text: `Erro ao procurar: ${r.error ?? 'desconhecido'}` };
   if (r.notFound) return { found: false, text: 'Não encontrada neste PC.' };
   const n = r.unlinked ? r.unlinked.installedCount : r.games.filter((g) => g.installed).length;
   const jogos = `${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}`;
-  return { found: true, text: linked ? `Ligado neste PC · ${jogos}` : `Não ligado · encontrei o launcher e ${jogos}` };
+  return {
+    found: true,
+    text: linked ? `${account ? `Ligado como ${account}` : 'Ligado'} · ${jogos}` : `Não ligado · encontrei o launcher e ${jogos}`
+  };
 }
 
 export function AccountsDialog({ settings, results, onClose, onChanged }: Props) {
@@ -72,6 +75,23 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   useEffect(() => {
     linkedRef.current = new Set(settings.linkedPlatforms ?? []);
   }, [settings.linkedPlatforms]);
+  // Accounts signed into the launchers on this PC (names only)
+  const [launchers, setLaunchers] = useState<Partial<Record<PlatformId, LauncherAccount>>>({});
+  const [linking, setLinking] = useState<PlatformId | null>(null);
+  const checkLauncher = async (id: PlatformId) => {
+    const acc = await window.gameCenter.launcherAccount(id);
+    setLaunchers((cur) => ({ ...cur, [id]: acc }));
+    return acc;
+  };
+  useEffect(() => {
+    LOCAL_ONLY.forEach((p) => void checkLauncher(p.id));
+  }, []);
+  const startLink = async (id: PlatformId) => {
+    setError(null);
+    await checkLauncher(id);
+    setLinking(id);
+  };
+
   const toggleLocal = (id: PlatformId, name: string, on: boolean) => {
     if (!on && !window.confirm(`Desligar ${name}? Os jogos dela deixam de aparecer no Game Hub. Não é apagado nada no launcher.`)) return;
     const cur = new Set(linkedRef.current);
@@ -285,27 +305,60 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
         <h3>Ligadas pelo PC</h3>
         <p className="muted small">
-          A EA, a Ubisoft e a Battle.net não deixam outras apps entrar na conta nem ler a biblioteca online. Ao ligar, mostro os jogos
-          que tens instalados pelo launcher delas neste PC; nada sai do teu PC.
+          A EA, a Ubisoft, a Battle.net e o Hytale não deixam outras apps entrar na conta. Por isso uso a conta com que
+          entraste no launcher deste PC: confirmas tu antes de ligar, e mostro os jogos instalados. Nada sai do teu PC.
         </p>
         {LOCAL_ONLY.map((p) => {
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);
-          const st = localStatus(results.find((r) => r.platform === p.id), linked);
+          const acc = launchers[p.id];
+          const st = localStatus(results.find((r) => r.platform === p.id), linked, acc?.name);
           return (
             <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
               <span className={`dot ${p.id}`} />
               <div className="grow">
                 <div className="account-name">{p.name}</div>
                 <div className="muted small">{st.text}</div>
+                {!linked && linking === p.id && acc && (
+                  <div className="paste-code">
+                    {acc.signedIn ? (
+                      <>
+                        <div className="muted small">
+                          Encontrei a sessão de <b>{acc.name ?? 'uma conta'}</b> no launcher {p.name} deste PC. Ligar esta conta ao
+                          Game Hub? Mostro os jogos que ela tem instalados aqui; não leio nem guardo palavras-passe.
+                        </div>
+                        <div className="row">
+                          <button className="primary" onClick={() => { setLinking(null); toggleLocal(p.id, p.name, true); }}>Ligar esta conta</button>
+                          <button className="ghost" onClick={() => setLinking(null)}>Cancelar</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="muted small">
+                          Não encontrei nenhuma sessão iniciada no launcher {p.name}. Abre o launcher, entra com a tua conta e depois
+                          carrega em “Verificar outra vez”.
+                        </div>
+                        <div className="row">
+                          {acc.open && (
+                            <button className="primary" onClick={() => window.gameCenter.run(acc.open!)}>Abrir o launcher</button>
+                          )}
+                          <button className="ghost" onClick={() => checkLauncher(p.id)}>Verificar outra vez</button>
+                          <button className="ghost" onClick={() => setLinking(null)}>Cancelar</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               {linked ? (
                 <button className="ghost" onClick={() => toggleLocal(p.id, p.name, false)}>
                   Desligar
                 </button>
               ) : (
-                <button className="primary" disabled={!st.found} title={st.found ? undefined : 'Instala o launcher desta plataforma primeiro'} onClick={() => toggleLocal(p.id, p.name, true)}>
-                  Ligar
-                </button>
+                linking !== p.id && (
+                  <button className="primary" disabled={!st.found} title={st.found ? undefined : 'Instala o launcher desta plataforma primeiro'} onClick={() => startLink(p.id)}>
+                    Ligar
+                  </button>
+                )
               )}
             </div>
           );

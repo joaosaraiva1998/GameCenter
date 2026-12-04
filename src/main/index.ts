@@ -9,8 +9,9 @@ import { onLibraryUpdated } from './library';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { Action, Settings } from '../shared/types';
+import { Action, LOCAL_PLATFORMS, PlatformId, Settings } from '../shared/types';
 import { getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
+import { launcherAccount } from './accounts/launchers';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
 
 const errorResult = (e: unknown) => {
@@ -185,6 +186,9 @@ app.whenReady().then(() => {
     connectWithCode(accountId(id), String(text ?? '')).then(() => ({ ok: true }), errorResult)
   );
   ipcMain.handle('accounts:disconnect', (_e, id: unknown) => disconnect(accountId(id)));
+  ipcMain.handle('accounts:launcher', async (_e, id: unknown) =>
+    LOCAL_PLATFORMS.includes(id as PlatformId) ? launcherAccount(id as PlatformId, await getCachedLibrary()) : { signedIn: false }
+  );
   ipcMain.handle('steam:keepUpdated', async (_e, appIds?: string[]) => {
     const r = await keepSteamGamesUpdated(Array.isArray(appIds) ? appIds.map(String) : undefined).catch((e) => ({ ok: false, changed: 0, error: (e as Error).message }));
     if (r.ok && r.changed) setTimeout(() => void scanAll(), 15000);

@@ -18,6 +18,7 @@ const api: GameCenterApi = {
   openBrowserLogin: (id) => ipcRenderer.invoke('accounts:openBrowserLogin', id),
   submitLoginCode: (id, text) => ipcRenderer.invoke('accounts:submitCode', id, text),
   disconnectAccount: (id) => ipcRenderer.invoke('accounts:disconnect', id),
+  launcherAccount: (id) => ipcRenderer.invoke('accounts:launcher', id),
   steamSignIn: () => ipcRenderer.invoke('accounts:steam'),
   steamKeepUpdated: (appIds) => ipcRenderer.invoke('steam:keepUpdated', appIds)
 };

@@ -1,0 +1,95 @@
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { Action, LauncherAccount, LibrarySnapshot, PlatformId } from '../../shared/types';
+import { env, exists, readText } from '../util/fs';
+
+/**
+ * EA, Ubisoft, Battle.net and Hytale have no login for other apps. Instead we use the
+ * account the user signed into in the launcher on this PC: only its name is read (never
+ * tokens), and the user confirms before linking.
+ */
+
+/** "joao@gmail.com" → "j***@gmail.com" */
+export function maskEmail(s: string): string {
+  const m = s.match(/^(.)[^@]*(@.+)$/);
+  return m ? `${m[1]}***${m[2]}` : s;
+}
+
+/** Battle.net.config is JSON; SavedAccountNames is a comma-separated list. */
+export function battlenetAccountName(json: string): string | undefined {
+  try {
+    const names = (JSON.parse(json) as { Client?: { SavedAccountNames?: string } }).Client?.SavedAccountNames;
+    const first = names?.split(',')[0]?.trim();
+    return first ? maskEmail(first) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** user.username from Ubisoft Connect's settings.yaml. */
+export function ubisoftUserName(yaml: string): string | undefined {
+  let inUser = false;
+  for (const line of yaml.split(/\r?\n/)) {
+    if (/^\S/.test(line)) inUser = /^user:\s*$/.test(line);
+    else if (inUser) {
+      const m = line.match(/^\s+username:\s*"?([^"\s][^"]*?)"?\s*$/);
+      if (m) return m[1].includes('@') ? maskEmail(m[1]) : m[1];
+    }
+  }
+  return undefined;
+}
+
+/** The EA app keeps one user_<id>.ini per signed-in account; there is no name in plain text. */
+export function eaUserId(files: string[]): string | undefined {
+  return files.map((f) => f.match(/^user_(\d+)\.ini$/i)?.[1]).find(Boolean);
+}
+
+const LOCAL = () => env('LOCALAPPDATA', '');
+const ROAMING = () => env('APPDATA', '');
+
+async function hytaleAccount(lib: LibrarySnapshot): Promise<boolean> {
+  const dirs = lib.results
+    .filter((r) => r.platform === 'other')
+    .flatMap((r) => r.games)
+    .filter((g) => /hytale/i.test(g.title) && g.installPath)
+    .flatMap((g) => [g.installPath!, path.dirname(g.installPath!)]);
+  for (const d of [...dirs, path.join(ROAMING(), 'Hytale'), path.join(LOCAL(), 'Hytale')])
+    if (await exists(path.join(d, 'account.dat'))) return true;
+  return false;
+}
+
+function hytaleLauncher(lib: LibrarySnapshot): Action | undefined {
+  return lib.results.find((r) => r.platform === 'other')?.games.find((g) => /hytale/i.test(g.title))?.launch;
+}
+
+export const LAUNCHER_ACTIONS: Partial<Record<PlatformId, Action>> = {
+  ea: { kind: 'url', url: 'origin2://' },
+  ubisoft: { kind: 'url', url: 'uplay://' },
+  battlenet: { kind: 'url', url: 'battlenet://' }
+};
+
+export async function launcherAccount(id: PlatformId, lib: LibrarySnapshot): Promise<LauncherAccount> {
+  switch (id) {
+    case 'battlenet': {
+      const text = await readText(path.join(ROAMING(), 'Battle.net', 'Battle.net.config'));
+      const name = text ? battlenetAccountName(text) : undefined;
+      return { signedIn: !!name, name, open: LAUNCHER_ACTIONS.battlenet };
+    }
+    case 'ubisoft': {
+      const text = await readText(path.join(LOCAL(), 'Ubisoft Game Launcher', 'settings.yaml'));
+      const name = text ? ubisoftUserName(text) : undefined;
+      return { signedIn: !!name, name, open: LAUNCHER_ACTIONS.ubisoft };
+    }
+    case 'ea': {
+      const files = await fs.readdir(path.join(LOCAL(), 'Electronic Arts', 'EA Desktop')).catch(() => [] as string[]);
+      const uid = eaUserId(files);
+      return { signedIn: !!uid, name: uid ? `conta EA n.º …${uid.slice(-4)}` : undefined, open: LAUNCHER_ACTIONS.ea };
+    }
+    case 'other': {
+      const signedIn = await hytaleAccount(lib);
+      return { signedIn, name: signedIn ? 'conta Hytale' : undefined, open: hytaleLauncher(lib) };
+    }
+    default:
+      return { signedIn: false };
+  }
+}
