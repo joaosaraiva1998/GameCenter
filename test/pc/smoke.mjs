@@ -406,7 +406,8 @@ for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
 // every installed game of the linked launchers is in the library (e.g. Diablo III after Battle.net)
 for (const [name, p] of LAUNCHERS.filter(([, p]) => launcherSeen[p])) {
   const titles = libAfter.filter((g) => g.platform === p && g.installed).map((g) => g.title);
-  ok(`${name}: its installed games are listed`, titles.length > 0, titles.join(', ') || 'none');
+  const found = Number(((await rowText(name)) ?? '').match(/(\d+) jogos? instalados?/)?.[1] ?? -1); // count shown in Contas
+  ok(`${name}: its installed games are listed`, titles.length === found, `${titles.join(', ') || 'none'} (launcher has ${found})`);
 }
 // optional screenshot of Contas (GH_TEST_SHOT=path.png)
 if (process.env.GH_TEST_SHOT) { await r.send('Page.enable'); const { writeFileSync } = await import('node:fs'); writeFileSync(process.env.GH_TEST_SHOT, Buffer.from((await r.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
