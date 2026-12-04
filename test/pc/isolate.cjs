@@ -40,6 +40,12 @@ const STUBS = {
 // reach the outside world from this test until it is reviewed and added here.
 // accounts:launcher only reads the launchers' account NAME files (no tokens), so it stays real.
 const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher']);
+// GH_TEST_LOGIN_WINDOW=1: let "Entrar" open the platform's real login page in an app window, to check
+// it opens and that closing it is harmless. Nothing is typed; a token could only land in the temp folder.
+if (process.env.GH_TEST_LOGIN_WINDOW === '1') {
+  delete STUBS['accounts:connect'];
+  REAL.add('accounts:connect');
+}
 // Wrappers around real handlers, for checks that need to see or fake their data.
 globalThis.__fakeAccounts = null; // e.g. { epic: { displayName: 'Teste', accountId: 'x' } } to show a connected row
 const WRAP = {
