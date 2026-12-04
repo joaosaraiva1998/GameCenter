@@ -55,6 +55,10 @@ export function battlenetGames(entries: RegKey[]): Game[] {
   });
 }
 
+/** battlenet:// codes → product names of Blizzard's version service (mostly the same in lower case). */
+const TACT: Record<string, string> = { Fen: 'fenris', VIPR: 'viper', WoWC: 'wow_classic' };
+export const tactProduct = (code: string) => TACT[code] ?? code.toLowerCase();
+
 /** Blizzard's pipe tables (.build.info, version service): "Name!TYPE:n|…" header, then rows. */
 export function parsePipeTable(text: string): Record<string, string>[] {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
@@ -64,11 +68,13 @@ export function parsePipeTable(text: string): Record<string, string>[] {
 }
 
 /** Installed version, region and product (TACT code, e.g. "d3") from the game's .build.info. */
-export function installedBuild(buildInfo: string): { version: string; region: string; product: string } | undefined {
+export function installedBuild(buildInfo: string, code?: string): { version: string; region: string; product: string } | undefined {
   const rows = parsePipeTable(buildInfo);
   const r = rows.find((x) => x['active'] === '1') ?? rows[0];
-  if (!r?.['version'] || !r['product']) return undefined;
-  return { version: r['version'], region: r['branch'] || 'eu', product: r['product'] };
+  // Some games leave Product empty: fall back to the code from the scanner
+  const product = r?.['product'] || (code ? tactProduct(code) : '');
+  if (!r?.['version'] || !product) return undefined;
+  return { version: r['version'], region: r['branch'] || 'eu', product };
 }
 
 /** Latest version for a region from Blizzard's public version service. */
@@ -80,7 +86,7 @@ export function latestFromVersions(text: string, region: string): string | undef
 async function addUpdateInfo(g: Game): Promise<void> {
   if (!g.installPath) return;
   const info = await readText(path.join(g.installPath, '.build.info'));
-  const b = info ? installedBuild(info) : undefined;
+  const b = info ? installedBuild(info, g.platformGameId) : undefined;
   if (!b) return;
   g.update = { status: 'unknown', installedVersion: b.version };
   if (g.launch) g.updateAction = g.launch;

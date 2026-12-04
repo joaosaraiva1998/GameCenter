@@ -69,9 +69,18 @@ export const getCachedLibrary = () =>
   readJson<LibrarySnapshot>('library.json', { scannedAt: null, results: [] });
 
 let scanning: Promise<LibrarySnapshot> | null = null;
+let queued: Promise<LibrarySnapshot> | null = null;
 
+/** Scans every platform. A call during a scan runs one more scan after it, so new settings are never missed. */
 export function scanAll(): Promise<LibrarySnapshot> {
-  scanning ??= (async () => {
+  if (scanning) {
+    queued ??= scanning.catch(() => undefined).then(() => {
+      queued = null;
+      return scanAll();
+    });
+    return queued;
+  }
+  scanning = (async () => {
     resetRegistryCache();
     // The scanners get the key in memory only
     const settings = { ...(await getSettings()), steamApiKey: await getSteamApiKey() };

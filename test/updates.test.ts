@@ -95,5 +95,7 @@ describe('Battle.net versions', () => {
     const versions = 'Region!STRING:0|BuildConfig!HEX:16|BuildId!DEC:4|VersionsName!String:0\n## seqn = 1\nus|x|99920|2.8.0.99920\neu|y|99930|2.8.1.99930\n';
     expect(latestFromVersions(versions, 'eu')).toBe('2.8.1.99930');
     expect(latestFromVersions(versions, 'kr')).toBe('2.8.0.99920');
+    // Diablo III leaves Product empty: use the scanner's code
+    expect(installedBuild('Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\neu|1|2.8.0.99920|', 'D3')?.product).toBe('d3');
   });
 });

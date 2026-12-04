@@ -108,6 +108,7 @@ describe('Wikipedia covers for games not on Steam', () => {
   it('retries games that only failed on the Steam store', () => {
     const g = { id: 'battlenet:D3', platform: 'battlenet', platformGameId: 'D3', title: 'Diablo III', installed: true } as const;
     expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam' })).toBe(true);
-    expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam', wikiTried: true })).toBe(false);
+    expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam', wikiTried: true })).toBe(true);
+    expect(needsLookup(g, { fetchedAt: Date.now(), ok: false, error: 'sem correspondência na loja Steam', wikiTried: 2 })).toBe(false);
   });
 });

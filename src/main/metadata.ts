@@ -16,8 +16,8 @@ export interface Meta {
   error?: string;
   /** Where the artwork came from when the game isn't on Steam */
   source?: 'wikipedia';
-  /** Wikipedia was also tried (for failed lookups) */
-  wikiTried?: boolean;
+  /** Version of the Wikipedia fallback that was tried (for failed lookups); older ones are retried */
+  wikiTried?: boolean | number;
 }
 
 export type MetaCache = Record<string, Meta>;
@@ -75,11 +75,12 @@ export function needsLookup(g: Game, m: Meta | undefined, now = Date.now()): boo
   if (g.platform === 'manual' && !g.title) return false;
   if (!m) return true;
   if (!m.ok && !m.error) return true; // failed before the search was improved
-  if (!m.ok && m.error === NO_STEAM_MATCH && !m.wikiTried) return true; // before the Wikipedia fallback
+  if (!m.ok && m.error === NO_STEAM_MATCH && m.wikiTried !== WIKI_VERSION) return true; // older or no Wikipedia fallback
   return now - m.fetchedAt > (m.ok ? REFRESH_MS : RETRY_MS);
 }
 
 const NO_STEAM_MATCH = 'sem correspondência na loja Steam';
+const WIKI_VERSION = 2; // 2: also non-free covers (pilicense=any)
 
 interface WikiPage {
   index: number;
@@ -113,6 +114,8 @@ async function wikiCover(title: string): Promise<string | undefined> {
     gsrlimit: '5',
     prop: 'pageimages|pageprops',
     piprop: 'original',
+    // Game covers are non-free files, which pageimages leaves out by default
+    pilicense: 'any',
     ppprop: 'wikibase-shortdesc'
   });
   const res = await fetch(`https://en.wikipedia.org/w/api.php?${q}`, { headers: { 'User-Agent': 'GameHub/1.0 (desktop game library)' } });
@@ -180,7 +183,7 @@ export async function lookup(g: Game): Promise<Meta> {
     if (!appId) {
       const cover = await wikiCover(g.title).catch(() => undefined);
       if (cover) return { cover, source: 'wikipedia', fetchedAt: now, ok: true };
-      return { fetchedAt: now, ok: false, error: NO_STEAM_MATCH, wikiTried: true };
+      return { fetchedAt: now, ok: false, error: NO_STEAM_MATCH, wikiTried: WIKI_VERSION };
     }
     const [details, assets] = await Promise.all([appDetails(appId), storeAssets(appId).catch(() => ({}) as { cover?: string; hero?: string })]);
     return { steamAppId: appId, genres: details?.genres, header: details?.header, ...assets, fetchedAt: now, ok: !!details };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccountsStatus, OnlineAccountId, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
@@ -67,11 +67,17 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setChanged(true);
   };
 
+  // Latest choice, so quick clicks on several rows don't undo each other before the settings come back
+  const linkedRef = useRef(new Set(settings.linkedPlatforms ?? []));
+  useEffect(() => {
+    linkedRef.current = new Set(settings.linkedPlatforms ?? []);
+  }, [settings.linkedPlatforms]);
   const toggleLocal = (id: PlatformId, name: string, on: boolean) => {
     if (!on && !window.confirm(`Desligar ${name}? Os jogos dela deixam de aparecer no Game Hub. Não é apagado nada no launcher.`)) return;
-    const cur = new Set(settings.linkedPlatforms ?? []);
+    const cur = new Set(linkedRef.current);
     if (on) cur.add(id);
     else cur.delete(id);
+    linkedRef.current = cur;
     onChanged({ ...settings, linkedPlatforms: [...cur] });
   };
 
