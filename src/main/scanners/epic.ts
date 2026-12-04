@@ -159,6 +159,23 @@ export function titleFromFolder(dir: string): string {
     .trim();
 }
 
+/**
+ * A folder can hold the base game and its add-ons (Cyberpunk: Ginger, EP1 and
+ * RedMod all point at the same folder). Keep one entry per folder: the one the
+ * catalog knows as a game, else one with a codename, else the first.
+ */
+export function pickBaseInstalls(list: LauncherInstalled[], isGame: (appName: string) => boolean): LauncherInstalled[] {
+  const byDir = new Map<string, LauncherInstalled[]>();
+  for (const e of list) {
+    const k = e.InstallLocation.toLowerCase().replace(/[\\/]+$/, '');
+    byDir.set(k, [...(byDir.get(k) ?? []), e]);
+  }
+  // Add-ons usually have hex ids as AppName; base games a codename ("Ginger").
+  return [...byDir.values()].map(
+    (g) => g.find((e) => isGame(e.AppName)) ?? g.find((e) => !/^[0-9a-f]{8,}$/i.test(e.AppName)) ?? g[0]
+  );
+}
+
 /** Minimal game for an install that is in LauncherInstalled.dat but not in the catalog cache. */
 export function epicGameFromInstalled(e: LauncherInstalled): Game {
   const ns = e.NamespaceId ?? '';
@@ -230,7 +247,7 @@ export async function scanEpic(): Promise<ScanResult> {
 
   // Installs without a manifest: trust LauncherInstalled.dat if the folder still exists.
   const installedDat = await readText(path.join(programData, 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'));
-  for (const e of parseLauncherInstalled(installedDat ?? '')) {
+  for (const e of pickBaseInstalls(parseLauncherInstalled(installedDat ?? ''), (a) => games.has(a))) {
     const g = games.get(e.AppName);
     if (g?.installed || !(await exists(e.InstallLocation))) continue;
     const fixed: Game = g

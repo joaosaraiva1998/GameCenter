@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
 import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed, prepareAutoUpdate } from '../src/main/scanners/steam';
-import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled, epicGameFromInstalled, titleFromFolder } from '../src/main/scanners/epic';
+import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled, epicGameFromInstalled, titleFromFolder, pickBaseInstalls } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
 import { contentIds, isEaGame } from '../src/main/scanners/ea';
@@ -173,6 +173,17 @@ describe('epic', () => {
       url: 'com.epicgames.launcher://apps/77f2b98e2cef40c8a7437518bf420e47%3A5beededaad9743df90e8f07d92df153f%3AGinger?action=launch&silent=true'
     });
     expect(titleFromFolder('C:/Games/AlanWake2/')).toBe('Alan Wake 2');
+  });
+  it('keeps the base game when add-ons share its folder', () => {
+    const dir = 'D:\\Epic Games\\Cyberpunk2077';
+    const list = [
+      { AppName: '02855a2f4c044aa1a813b19f8c447fe1', InstallLocation: dir },
+      { AppName: 'c7250f76', InstallLocation: dir + '\\' },
+      { AppName: 'Ginger', InstallLocation: dir },
+      { AppName: 'Other', InstallLocation: 'D:\\X' }
+    ];
+    expect(pickBaseInstalls(list, (a) => a === 'Ginger').map((e) => e.AppName)).toEqual(['Ginger', 'Other']);
+    expect(pickBaseInstalls(list, () => false).map((e) => e.AppName)).toEqual(['Ginger', 'Other']);
   });
   it('skips bonus content listed as a game', () => {
     const base = { id: 'x', namespace: 'n', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'A' }] };
