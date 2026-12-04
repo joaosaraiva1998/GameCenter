@@ -244,10 +244,15 @@ export function GameTile(props: TileProps) {
         <div className="tile-overlay">
           <div className="tile-title">{game.title}</div>
           <div className="tile-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-            <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={primary} disabled={!(game.installed ? game.launch : game.install)}>
-              {game.installed ? <PlayIcon width={15} /> : <DownloadIcon width={15} />}
-              {game.installed ? 'Jogar' : 'Instalar'}
-            </button>
+            {/* In the grid the download badge already says it's not installed: no Instalar bar at the bottom */}
+            {game.installed ? (
+              <button className="btn-play" onClick={primary} disabled={!game.launch}>
+                <PlayIcon width={15} />
+                Jogar
+              </button>
+            ) : (
+              <span className="grow" />
+            )}
             <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
               <StarIcon filled={favorite} width={18} height={18} />
             </button>
