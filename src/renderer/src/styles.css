@@ -191,7 +191,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 /* platform colours (used by dots, badges) */
 .steam { --pc: #3d8fd6; } .epic { --pc: #c9ccd3; } .gog { --pc: #a764e0; } .xbox { --pc: #27c25a; }
-.ea { --pc: #ff4d4d; } .ubisoft { --pc: #3f7cff; } .battlenet { --pc: #19a3ff; } .manual { --pc: #e0a030; }
+.ea { --pc: #ff4d4d; } .ubisoft { --pc: #3f7cff; } .battlenet { --pc: #19a3ff; } .manual { --pc: #e0a030; } .other { --pc: #b8a07a; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: var(--pc); }
 
 /* ---------- library ---------- */

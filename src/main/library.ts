@@ -11,6 +11,7 @@ import { scanEa } from './scanners/ea';
 import { scanUbisoft } from './scanners/ubisoft';
 import { scanBattlenet } from './scanners/battlenet';
 import { scanManual } from './scanners/manual';
+import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
 import { getSteamApiKey, setSteamApiKey } from './accounts/store';
 import { applyMeta, lookup, MetaCache, needsLookup } from './metadata';
@@ -25,6 +26,7 @@ const scanners: Record<PlatformId, (s: Settings) => Promise<ScanResult>> = {
   ea: () => scanEa(),
   ubisoft: () => scanUbisoft(),
   battlenet: () => scanBattlenet(),
+  other: () => scanOther(),
   manual: scanManual
 };
 

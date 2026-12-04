@@ -365,6 +365,7 @@ export function App() {
       {dialog === 'accounts' && settings && (
         <AccountsDialog
           settings={settings}
+          results={lib.results}
           onClose={() => setDialog(null)}
           onChanged={async (next) => {
             if (next) await updateSettings(next);

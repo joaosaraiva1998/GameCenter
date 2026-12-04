@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AccountsStatus, Settings } from '../../shared/types';
+import { AccountsStatus, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
   settings: Settings;
+  /** Last scan, to show which platforms were found on this PC */
+  results: ScanResult[];
   onClose(): void;
   /** Called after any change that should trigger a new scan. */
   onChanged(next?: Settings): void;
@@ -10,14 +12,24 @@ interface Props {
 
 type Busy = null | 'epic' | 'gog' | 'steam';
 
-const LOCAL_ONLY = [
+const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'xbox', name: 'Xbox / Microsoft Store' },
   { id: 'ea', name: 'EA app' },
   { id: 'ubisoft', name: 'Ubisoft Connect' },
-  { id: 'battlenet', name: 'Battle.net' }
+  { id: 'battlenet', name: 'Battle.net' },
+  { id: 'other', name: 'Outros launchers (ex.: Hytale)' }
 ];
 
-export function AccountsDialog({ settings, onClose, onChanged }: Props) {
+/** Text for a platform without online login, from the last scan. */
+export function localStatus(r: ScanResult | undefined): { found: boolean; text: string } {
+  if (!r) return { found: false, text: 'Ainda não procurei. Carrega em Atualizar.' };
+  if (!r.ok) return { found: false, text: `Erro ao procurar: ${r.error ?? 'desconhecido'}` };
+  if (r.notFound) return { found: false, text: 'Não encontrada neste PC.' };
+  const n = r.games.filter((g) => g.installed).length;
+  return { found: true, text: `Ligada neste PC · ${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}` };
+}
+
+export function AccountsDialog({ settings, results, onClose, onChanged }: Props) {
   const [status, setStatus] = useState<AccountsStatus>({});
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,16 +218,24 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
         {accountRow('epic', 'Epic Games')}
         {accountRow('gog', 'GOG')}
 
-        <h3>Só jogos instalados</h3>
-        {LOCAL_ONLY.map((p) => (
-          <div key={p.id} className="account disabled">
-            <span className={`dot ${p.id}`} />
-            <div className="grow">
-              <div className="account-name">{p.name}</div>
-              <div className="muted small">Ainda não há forma de ler a biblioteca desta conta a partir de outra app.</div>
+        <h3>Ligadas pelo PC (só jogos instalados)</h3>
+        <p className="muted small">
+          Estas plataformas não deixam outras apps ler a biblioteca da conta. Ficam ligadas sozinhas quando o launcher está
+          instalado neste PC, e mostro os jogos que tens instalados.
+        </p>
+        {LOCAL_ONLY.map((p) => {
+          const st = localStatus(results.find((r) => r.platform === p.id));
+          return (
+            <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
+              <span className={`dot ${p.id}`} />
+              <div className="grow">
+                <div className="account-name">{p.name}</div>
+                <div className="muted small">{st.text}</div>
+              </div>
+              {st.found && <span className="status on">Ligada</span>}
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         <div className="dialog-actions">
           <button className="primary" onClick={close}>Concluído</button>

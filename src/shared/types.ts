@@ -6,6 +6,7 @@ export type PlatformId =
   | 'ea'
   | 'ubisoft'
   | 'battlenet'
+  | 'other'
   | 'manual';
 
 export const PLATFORM_LABELS: Record<PlatformId, string> = {
@@ -16,6 +17,7 @@ export const PLATFORM_LABELS: Record<PlatformId, string> = {
   ea: 'EA app',
   ubisoft: 'Ubisoft Connect',
   battlenet: 'Battle.net',
+  other: 'Outros launchers',
   manual: 'Adicionados à mão'
 };
 

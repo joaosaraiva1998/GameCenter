@@ -214,6 +214,14 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
   });
 
+  it('lists the platforms found on the PC as linked', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    const row = (name: RegExp) => [...document.querySelectorAll('.account')].find((a) => name.test(a.textContent ?? ''))!;
+    expect(row(/^Battle\.net/).textContent).toContain('Ainda não procurei');
+  });
+
   it('never shows the saved Steam key', async () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true });
     await renderApp();
