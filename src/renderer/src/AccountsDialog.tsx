@@ -64,21 +64,45 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setChanged(true);
   };
 
-  const steamSignIn = async () => {
+  const steamLinked = !!settings.hasSteamApiKey && !removeKey && !!(settings.steamId || status.steamDetectedId);
+  const [steamStep, setSteamStep] = useState(false);
+  const steamSignIn = async (): Promise<boolean> => {
     setBusy('steam');
     setError(null);
     const r = await window.gameCenter.steamSignIn();
     setBusy(null);
-    if (r.ok && r.steamId) setSteamId(r.steamId);
-    else if (r.error !== 'Login cancelado') setError(r.error ?? 'Erro desconhecido');
+    if (r.ok && r.steamId) {
+      setSteamId(r.steamId);
+      return true;
+    }
+    if (r.error !== 'Login cancelado') setError(r.error ?? 'Erro desconhecido');
+    return false;
+  };
+  // Same steps as Epic: sign in in the browser, then paste what's missing (the Web API key)
+  const startSteam = async () => {
+    setApiKey('');
+    setSteamStep(true);
+    await steamSignIn();
+  };
+  const finishSteam = () => {
+    const key = apiKey.trim();
+    const id = steamId || status.steamDetectedId || '';
+    if (!key || !id) return;
+    setApiKey(''); // not kept in the window
+    setRemoveKey(false);
+    setSteamStep(false);
+    onChanged({ ...settings, steamApiKey: key, steamId: id });
+  };
+  const disconnectSteam = () => {
+    if (!window.confirm('Desligar a Steam? A Web API key e o SteamID são apagados deste PC. Os jogos instalados continuam a aparecer.')) return;
+    setRemoveKey(true);
+    setApiKey('');
+    setSteamId('');
+    onChanged({ ...settings, steamApiKey: '', steamId: '' });
   };
 
   const close = () => {
-    const keyChange = apiKey.trim() ? apiKey.trim() : removeKey ? '' : undefined;
-    if (removeKey) setChanged(true);
-    const steamChanged = keyChange !== undefined || steamId !== (settings.steamId ?? '');
-    if (steamChanged) onChanged({ ...settings, steamApiKey: keyChange, steamId: steamId.trim() });
-    else if (changed) onChanged();
+    if (changed) onChanged();
     onClose();
   };
 
@@ -173,59 +197,52 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           <div className="grow">
             <div className="account-name">Steam</div>
             <div className="muted small">
-              {settings.hasSteamApiKey && !removeKey && (steamId || settings.steamId || status.steamDetectedId)
-                ? 'Ligado: mostro a biblioteca completa'
-                : 'Precisa de uma Web API key para mostrar os jogos por instalar'}
+              {steamLinked
+                ? `Ligado como ${settings.steamId || status.steamDetectedId || 'conta Steam'}`
+                : 'Não ligado: só mostro os jogos instalados'}
             </div>
-            <div className="steam-fields">
-              <label className="field">
-                SteamID
-                <div className="row">
-                  <input className="grow" value={steamId} placeholder={status.steamDetectedId ? `${status.steamDetectedId} (detetado no teu PC)` : 'Detetado automaticamente'} onChange={(e) => setSteamId(e.target.value)} />
-                  <button className="secondary" onClick={steamSignIn} disabled={busy !== null}>
-                    {busy === 'steam' ? 'Continua no navegador…' : 'Entrar com Steam'}
-                  </button>
+            {!steamLinked && steamStep && (
+              <div className="paste-code">
+                <div className="muted small">
+                  {steamId || status.steamDetectedId ? `Conta Steam: ${steamId || status.steamDetectedId}. ` : ''}
+                  Falta a tua Web API key (é grátis):{' '}
+                  <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
+                    criar chave
+                  </a>
+                  . Em “Domínio” podes pôr <code>localhost</code>. Os detalhes de jogo do teu perfil têm de estar públicos.
                 </div>
-              </label>
-              <label className="field">
-                Web API key ·{' '}
-                <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
-                  criar chave grátis
-                </a>
                 <div className="row">
                   <input
                     className="grow"
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
+                    placeholder="Cola aqui a tua Web API key"
                     value={apiKey}
-                    placeholder={settings.hasSteamApiKey && !removeKey ? 'Guardada e encriptada neste PC' : 'Cola aqui a tua key'}
                     onChange={(e) => setApiKey(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && apiKey.trim() && finishSteam()}
+                    autoFocus
                   />
-                  {settings.hasSteamApiKey && !removeKey && (
-                    <button className="ghost" onClick={() => setRemoveKey(true)}>
-                      Apagar key
-                    </button>
-                  )}
+                  <button className="primary" disabled={!apiKey.trim() || !(steamId || status.steamDetectedId)} onClick={finishSteam}>
+                    Concluir
+                  </button>
                 </div>
-              </label>
-              <div className="muted small">
-                {status.steamDetectedId && 'O SteamID já foi detetado no teu PC, só precisas da API key. '}
-                Em “Domínio” podes pôr <code>localhost</code>. Os detalhes de jogo do teu perfil Steam têm de estar públicos.
+                <button className="link small" onClick={steamSignIn} disabled={busy !== null}>
+                  {busy === 'steam' ? 'Continua no navegador…' : 'Entrar outra vez no navegador'}
+                </button>
               </div>
-            </div>
+            )}
           </div>
-          {settings.hasSteamApiKey && !removeKey && (
-            <button
-              className="ghost"
-              onClick={() => {
-                setRemoveKey(true);
-                setApiKey('');
-                setSteamId('');
-              }}
-            >
+          {steamLinked ? (
+            <button className="ghost" onClick={disconnectSteam}>
               Desligar
             </button>
+          ) : (
+            !steamStep && (
+              <button className="primary" onClick={startSteam} disabled={busy !== null}>
+                {busy === 'steam' ? 'Continua no navegador…' : 'Entrar no navegador'}
+              </button>
+            )
           )}
         </div>
 

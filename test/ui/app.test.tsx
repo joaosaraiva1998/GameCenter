@@ -205,7 +205,9 @@ describe('Contas e Definições', () => {
   it('connects an Epic account through the browser and a pasted code', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    fireEvent.click((await screen.findAllByText('Entrar no navegador'))[0]);
+    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    const epicRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Epic Games'))!;
+    fireEvent.click(within(epicRow).getByText('Entrar no navegador'));
     await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('epic'));
     const box = await screen.findByPlaceholderText('Cola aqui');
     fireEvent.change(box, { target: { value: '{"authorizationCode":"0123456789abcdef0123456789abcdef"}' } });
@@ -222,14 +224,32 @@ describe('Contas e Definições', () => {
     expect(row(/^Battle\.net/).textContent).toContain('Ainda não procurei');
   });
 
-  it('"Desligar" on the Steam row removes the key and the SteamID', async () => {
+  it('Steam works like Epic: browser sign-in, then paste the key', async () => {
+    mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    const steamRow = document.querySelector('.steam-account') as HTMLElement;
+    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    const box = await within(steamRow).findByPlaceholderText('Cola aqui a tua Web API key');
+    expect((box as HTMLInputElement).type).toBe('password');
+    fireEvent.change(box, { target: { value: 'KEY123' } });
+    fireEvent.click(within(steamRow).getByText('Concluir'));
+    await waitFor(() =>
+      expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: 'KEY123', steamId: '76561197960287930' }))
+    );
+  });
+
+  it('"Desligar" on the Steam row asks, then removes the key and the SteamID', async () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC (só jogos instalados)');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
+    expect(steamRow.textContent).toContain('Ligado como 76561197960287930');
+    expect(steamRow.querySelector('input')).toBeNull(); // the saved key is never shown
     fireEvent.click(within(steamRow).getByText('Desligar'));
-    fireEvent.click(screen.getByText('Concluído'));
     await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: '', steamId: '' })));
   });
 
@@ -243,15 +263,6 @@ describe('Contas e Definições', () => {
     expect(mock.api.disconnectAccount).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Desligar'));
     await waitFor(() => expect(mock.api.disconnectAccount).toHaveBeenCalledWith('epic'));
-  });
-
-  it('never shows the saved Steam key', async () => {
-    mock = installMockApi(undefined, { hasSteamApiKey: true });
-    await renderApp();
-    fireEvent.click(within(rail()).getByTitle('Contas'));
-    const input = (await screen.findByPlaceholderText('Guardada e encriptada neste PC')) as HTMLInputElement;
-    expect(input.value).toBe('');
-    expect(input.type).toBe('password');
   });
 
   it('turns on "minimize to tray" in the settings', async () => {
