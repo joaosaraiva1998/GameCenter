@@ -43,7 +43,8 @@ const STUBS = {
 // platform:forget only deletes that platform's entries from the (temp) data folder.
 // dialog:pickImage copies a picked picture into the (temp) covers folder; the native file dialog is
 // replaced below, so no window opens: it "picks" GH_TEST_PICK_IMAGE, or cancels.
-const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin', 'platform:forget', 'dialog:pickImage']);
+// logs:path only returns where the (temp) log file is; logs:open stays a recorder (would open Explorer).
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin', 'platform:forget', 'dialog:pickImage', 'logs:path']);
 const { dialog } = require('electron');
 dialog.showOpenDialog = async (...args) => {
   const pick = process.env.GH_TEST_PICK_IMAGE;
