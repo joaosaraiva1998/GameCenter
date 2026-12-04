@@ -1,4 +1,5 @@
 import { Game, PlatformId } from '../../shared/types';
+import { t } from '../../shared/i18n';
 
 /** Launchers that keep their games updated by themselves and don't tell other apps. */
 const AUTO_UPDATING: Partial<Record<PlatformId, string>> = {
@@ -13,6 +14,10 @@ export const hasPendingUpdate = (g: Game) =>
   g.installed && (g.update?.status === 'available' || g.update?.status === 'downloading' || g.update?.status === 'paused');
 
 export function updateLabel(g: Game): string {
+  return t(updateLabelPt(g));
+}
+
+function updateLabelPt(g: Game): string {
   switch (g.update?.status) {
     case 'available':
       return 'Atualização disponível';

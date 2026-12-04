@@ -99,6 +99,8 @@ export interface ManualGame {
 }
 
 export interface Settings {
+  /** App language; chosen in the installer on first run, then in Definições */
+  language?: 'pt' | 'en';
   /**
    * Only travels renderer → main when the user types a new key ('' removes it).
    * It is kept encrypted in accounts.bin and never written to settings.json

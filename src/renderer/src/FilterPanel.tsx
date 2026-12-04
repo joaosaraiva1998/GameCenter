@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { PLATFORM_LABELS, PlatformId } from '../../shared/types';
 import { activeFilterCount, DEFAULT_FILTERS, Filters, PlaytimeFilter, SizeFilter, SortKey, StatusFilter, ViewMode } from './filters';
 import { CompactIcon, FilterIcon, GridIcon, ListIcon } from './icons';
+import { t, tn } from '../../shared/i18n';
 
 interface Props {
   filters: Filters;
@@ -69,7 +70,10 @@ function Dropdown<T extends string>(props: {
   showValue?: boolean;
   defaultValue?: T;
 }) {
-  const { label, icon, box, options, value, onChange, showValue, defaultValue } = props;
+  const { icon, box, value, onChange, showValue, defaultValue } = props;
+  // Labels in the chosen language (genre names stay as the store gave them)
+  const label = t(props.label);
+  const options = props.options.map(([k, l, n]): Opt<T> => [k, t(l), n]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -112,7 +116,7 @@ function Dropdown<T extends string>(props: {
       </button>
       {open && (
         <div className="dd-menu" role="listbox">
-          {options.length === 0 && <div className="dd-empty">Sem opções</div>}
+          {options.length === 0 && <div className="dd-empty">{t('Sem opções')}</div>}
           {options.map(([k, l, n]) => {
             const on = selected.includes(k);
             return (
@@ -125,7 +129,7 @@ function Dropdown<T extends string>(props: {
           })}
           {multi && selected.length > 0 && (
             <button className="dd-clear" onClick={() => onChange([])}>
-              Limpar
+              {t('Limpar')}
             </button>
           )}
         </div>
@@ -138,7 +142,7 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v });
   const platformOpts: Opt<PlatformId>[] = (Object.keys(PLATFORM_LABELS) as PlatformId[])
     .filter((p) => platformCounts[p] || filters.platforms.includes(p))
-    .map((p) => [p, PLATFORM_LABELS[p], platformCounts[p] ?? 0]);
+    .map((p) => [p, t(PLATFORM_LABELS[p]), platformCounts[p] ?? 0]);
   const genreOpts: Opt<string>[] = genres.map(([g, n]) => [g, g, n]);
   const n = activeFilterCount(filters);
 
@@ -155,7 +159,7 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
   return (
     <div className="filter-bar">
       <div className="filter-row">
-        <button className={`dd-toggle ${open ? 'on' : ''}`} title="Mostrar ou esconder o painel de filtros" onClick={onToggle}>
+        <button className={`dd-toggle ${open ? 'on' : ''}`} title={t('Mostrar ou esconder o painel de filtros')} onClick={onToggle}>
           <FilterIcon width={16} />
         </button>
         {platform()}
@@ -163,8 +167,8 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
         {genre()}
         <Dropdown<SortKey> label="Ordenar" icon={<SortIcon />} showValue options={SORT} value={filters.sort} onChange={(v) => set('sort', v as SortKey)} />
         <div className="grow" />
-        <span className="muted small">{total} jogos</span>
-        <div className="segmented icons" title="Vista">
+        <span className="muted small">{tn(total, '1 jogo', '{n} jogos')}</span>
+        <div className="segmented icons" title={t('Vista')}>
           {(
             [
               ['grid', <GridIcon key="g" width={16} />, 'Mosaicos'],
@@ -172,7 +176,7 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
               ['list', <ListIcon key="l" width={16} />, 'Lista']
             ] as [ViewMode, ReactElement, string][]
           ).map(([k, icon, label]) => (
-            <button key={k} className={filters.view === k ? 'on' : ''} onClick={() => set('view', k)} title={label}>
+            <button key={k} className={filters.view === k ? 'on' : ''} onClick={() => set('view', k)} title={t(label)}>
               {icon}
             </button>
           ))}
@@ -180,7 +184,7 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
       </div>
       {open && (
         <div className="filter-drawer">
-          <button className="icon-btn drawer-close" title="Fechar" onClick={onToggle}>
+          <button className="icon-btn drawer-close" title={t('Fechar')} onClick={onToggle}>
             ✕
           </button>
           <div className="drawer-grid">
@@ -191,13 +195,13 @@ export function FilterPanel({ filters, onChange, open, onToggle, total, platform
             <Dropdown<SizeFilter> box label="Tamanho no disco" options={SIZE} value={filters.size} defaultValue="any" onChange={(v) => set('size', v as SizeFilter)} />
           </div>
           <div className="drawer-foot">
-            <span className="muted small">O tempo de jogo vem da Steam (com a conta ligada). O tamanho só é conhecido nos jogos instalados.</span>
+            <span className="muted small">{t('O tempo de jogo vem da Steam e da Epic (com a conta ligada). O tamanho só é conhecido nos jogos instalados.')}</span>
             <div className="grow" />
             <button className="drawer-btn primary-soft" onClick={onToggle}>
-              Aplicar
+              {t('Aplicar')}
             </button>
             <button className="drawer-btn" disabled={n === 0} onClick={() => onChange({ ...DEFAULT_FILTERS, view: filters.view, sort: filters.sort })}>
-              Limpar
+              {t('Limpar')}
             </button>
           </div>
         </div>

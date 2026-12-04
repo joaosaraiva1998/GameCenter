@@ -350,3 +350,23 @@ describe('Capa de um jogo manual', () => {
     expect(document.querySelector('.cover-preview')?.getAttribute('src')).toBe('ghimg://custom/abc.png');
   });
 });
+
+describe('Idioma', () => {
+  it('shows the app in English when that language is chosen', async () => {
+    mock = installMockApi(undefined, { language: 'en' });
+    render(<App />);
+    await screen.findAllByText('Enshrouded');
+    expect(within(rail()).getByTitle('Library')).toBeTruthy();
+    expect(within(rail()).getByTitle('Settings')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Search your library')).toBeTruthy();
+  });
+
+  it('switches to English in the settings', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText('English'));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.settings().language).toBe('en'));
+    await waitFor(() => expect(within(rail()).getByTitle('Library')).toBeTruthy());
+  });
+});

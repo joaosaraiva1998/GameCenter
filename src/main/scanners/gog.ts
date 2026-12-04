@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import initSqlJs from 'sql.js';
@@ -112,7 +113,7 @@ export async function scanGog(): Promise<ScanResult> {
     try {
       for (const g of await readGalaxyDb(dbPath)) games.set(g.platformGameId, g);
     } catch (e) {
-      notes.push(`Não consegui ler a base de dados do GOG Galaxy: ${(e as Error).message}`);
+      notes.push(tr('Não consegui ler a base de dados do GOG Galaxy: {error}', { error: (e as Error).message }));
     }
   } else {
     notes.push('Mostro só os instalados. Instala o GOG Galaxy para ver os jogos por instalar.');

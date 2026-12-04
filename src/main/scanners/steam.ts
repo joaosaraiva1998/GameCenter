@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import path from 'node:path';
 import { Game, ScanResult, Settings, UpdateInfo } from '../../shared/types';
 import { child, parseVdf, str, VdfNode } from '../util/vdf';
@@ -202,7 +203,7 @@ async function fetchOwned(apiKey: string, steamId: string): Promise<OwnedRespons
   const res = await fetch(url);
   if (res.status === 401 || res.status === 403)
     throw new Error('A Steam recusou a Web API key. Confirma-a em steamcommunity.com/dev/apikey e volta a colá-la em Contas.');
-  if (!res.ok) throw new Error(`Steam Web API respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('Steam Web API respondeu {status}', { status: res.status }));
   return (await res.json()) as OwnedResponse;
 }
 
@@ -253,7 +254,7 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
         }
       }
     } catch (e) {
-      notes.push(`Não consegui obter a biblioteca completa: ${(e as Error).message}`);
+      notes.push(tr('Não consegui obter a biblioteca completa: {error}', { error: tr((e as Error).message) }));
     }
   } else {
     notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');

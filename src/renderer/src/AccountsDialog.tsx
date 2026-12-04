@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccountsStatus, LauncherAccount, OnlineAccountId, PlatformId, ScanResult, Settings } from '../../shared/types';
+import { t, tn } from '../../shared/i18n';
 
 interface Props {
   settings: Settings;
@@ -28,14 +29,16 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
 
 /** Text for a platform without online login, from the last scan. */
 export function localStatus(r: ScanResult | undefined, linked: boolean, account?: string): { found: boolean; text: string } {
-  if (!r) return { found: false, text: 'Ainda não procurei. Carrega em Atualizar.' };
-  if (!r.ok) return { found: false, text: `Erro ao procurar: ${r.error ?? 'desconhecido'}` };
-  if (r.notFound) return { found: false, text: linked ? 'Ligada, mas o launcher já não está instalado neste PC.' : 'Não encontrada neste PC.' };
+  if (!r) return { found: false, text: t('Ainda não procurei. Carrega em Atualizar.') };
+  if (!r.ok) return { found: false, text: t('Erro ao procurar: {error}', { error: t(r.error ?? 'desconhecido') }) };
+  if (r.notFound) return { found: false, text: t(linked ? 'Ligada, mas o launcher já não está instalado neste PC.' : 'Não encontrada neste PC.') };
   const n = r.unlinked ? r.unlinked.installedCount : r.games.filter((g) => g.installed).length;
-  const jogos = `${n} ${n === 1 ? 'jogo instalado' : 'jogos instalados'}`;
+  const jogos = tn(n, '1 jogo instalado', '{n} jogos instalados');
   return {
     found: true,
-    text: linked ? `${account ? `Ligado como ${account}` : 'Ligado'} · ${jogos}` : `Não ligado · encontrei o launcher e ${jogos}`
+    text: linked
+      ? `${account ? t('Ligado como {name}', { name: t(account) }) : t('Ligado')} · ${jogos}`
+      : t('Não ligado · encontrei o launcher e {games}', { games: jogos })
   };
 }
 
@@ -63,10 +66,10 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
       // Google sign-in is blocked in app windows: continue in the browser
       if (id === 'gog' && /Google/.test(r.error ?? '')) {
         await openBrowser(id);
-        setError(r.error ?? null);
+        setError(r.error ? t(r.error) : null);
         return;
       }
-      if (r.error !== 'Login cancelado') setError(r.error ?? 'Erro desconhecido');
+      if (r.error !== 'Login cancelado') setError(t(r.error ?? 'Erro desconhecido'));
       return;
     }
     await refresh();
@@ -74,7 +77,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   const disconnect = async (id: OnlineAccountId) => {
-    if (!window.confirm('Desligar esta conta? A sessão e todos os dados desta plataforma (jogos guardados, capas, favoritos) são apagados deste PC. Para voltar a ligar, tens de fazer login outra vez.')) return;
+    if (!window.confirm(t('Desligar esta conta? A sessão e todos os dados desta plataforma (jogos guardados, capas, favoritos) são apagados deste PC. Para voltar a ligar, tens de fazer login outra vez.'))) return;
     await window.gameCenter.disconnectAccount(id);
     await refresh();
     onChanged(await window.gameCenter.forgetPlatform(id));
@@ -104,7 +107,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
   const toggleLocal = async (id: PlatformId, name: string, on: boolean) => {
     if (!on) {
-      if (!window.confirm(`Desligar ${name}? Todos os dados dela no Game Hub (jogos, capas, favoritos) são apagados. Não é apagado nada no launcher.`)) return;
+      if (!window.confirm(t('Desligar {name}? Todos os dados dela no Game Hub (jogos, capas, favoritos) são apagados. Não é apagado nada no launcher.', { name: t(name) }))) return;
       linkedRef.current.delete(id);
       return onChanged(await window.gameCenter.forgetPlatform(id));
     }
@@ -126,7 +129,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
       setSteamId(r.steamId);
       return true;
     }
-    if (r.error !== 'Login cancelado') setError(r.error ?? 'Erro desconhecido');
+    if (r.error !== 'Login cancelado') setError(t(r.error ?? 'Erro desconhecido'));
     return false;
   };
   // Same steps as Epic: sign in in the browser, then paste what's missing (the Web API key)
@@ -145,7 +148,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     onChanged({ ...settings, steamApiKey: key, steamId: id });
   };
   const disconnectSteam = () => {
-    if (!window.confirm('Desligar a Steam? A Web API key, o SteamID e os dados guardados da Steam (capas, favoritos) são apagados deste PC. Os jogos instalados continuam a aparecer.')) return;
+    if (!window.confirm(t('Desligar a Steam? A Web API key, o SteamID e os dados guardados da Steam (capas, favoritos) são apagados deste PC. Os jogos instalados continuam a aparecer.'))) return;
     setRemoveKey(true);
     setApiKey('');
     setSteamId('');
@@ -173,7 +176,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     setCode('');
     const r = await window.gameCenter.openBrowserLogin(id);
     setLoginUrl(r.url ?? null);
-    if (!r.ok) setError('Não consegui abrir o navegador. Usa "Copiar link" e abre-o tu.');
+    if (!r.ok) setError(t('Não consegui abrir o navegador. Usa "Copiar link" e abre-o tu.'));
     setPasting(id);
   };
   const submitCode = (id: OnlineAccountId) => submitWith(id, code);
@@ -183,7 +186,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     const r = await window.gameCenter.submitLoginCode(id, text);
     setBusy(null);
     setCode(''); // the code is single-use and secret: don't keep it around
-    if (!r.ok) return setError(r.error ?? 'Erro desconhecido');
+    if (!r.ok) return setError(t(r.error ?? 'Erro desconhecido'));
     setPasting(null);
     await refresh();
     setChanged(true);
@@ -193,7 +196,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   useEffect(() => {
     if (pasting !== 'gog') return;
     let stop = false;
-    const t = setInterval(async () => {
+    const timer = setInterval(async () => {
       if (stop || busy) return;
       const url = await window.gameCenter.clipboardLogin('gog');
       if (url && !stop) {
@@ -204,7 +207,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     }, 1000);
     return () => {
       stop = true;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [pasting]);
 
@@ -224,10 +227,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           <div className="account-name">{name}</div>
           <div className="muted small">
             {acc
-              ? `Ligado como ${acc.displayName}`
-              : WINDOW_LOGIN.includes(id)
-                ? 'Não ligado. O login abre a página oficial numa janela; escreves tu os teus dados.'
-                : 'Não ligado: só mostro os jogos instalados'}
+              ? t('Ligado como {name}', { name: acc.displayName })
+              : t(
+                  WINDOW_LOGIN.includes(id)
+                    ? 'Não ligado. O login abre a página oficial numa janela; escreves tu os teus dados.'
+                    : 'Não ligado: só mostro os jogos instalados'
+                )}
           </div>
           {acc && id === 'xbox' && (
             <label className="row small muted xbox-played">
@@ -236,56 +241,56 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 checked={!!settings.showXboxPlayed}
                 onChange={(e) => onChanged({ ...settings, showXboxPlayed: e.target.checked })}
               />
-              Mostrar também os jogos que só jogaste (Game Pass, gratuitos, demos). A Xbox não diz quais são teus.
+              {t('Mostrar também os jogos que só jogaste (Game Pass, gratuitos, demos). A Xbox não diz quais são teus.')}
             </label>
           )}
           {!acc && pasting === id && (
             <div className="paste-code">
-              <div className="muted small">{HELP[id]}</div>
+              <div className="muted small">{t(HELP[id])}</div>
               <div className="row">
                 <input
                   className="grow"
                   type="password"
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="Cola aqui"
+                  placeholder={t('Cola aqui')}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && code.trim() && submitCode(id)}
                   autoFocus
                 />
                 <button className="primary" disabled={!code.trim() || busy !== null} onClick={() => submitCode(id)}>
-                  {busy === id ? 'A ligar…' : 'Concluir'}
+                  {t(busy === id ? 'A ligar…' : 'Concluir')}
                 </button>
               </div>
               <div className="links">
-                <button className="link small" onClick={() => openBrowser(id)}>Abrir outra vez no navegador</button>
+                <button className="link small" onClick={() => openBrowser(id)}>{t('Abrir outra vez no navegador')}</button>
                 {loginUrl && (
-                  <button className="link small" onClick={copyLink}>{copied ? 'Link copiado' : 'Não abriu? Copiar link'}</button>
+                  <button className="link small" onClick={copyLink}>{t(copied ? 'Link copiado' : 'Não abriu? Copiar link')}</button>
                 )}
-                <button className="link small" onClick={() => { setPasting(null); connect(id); }}>Entrar numa janela da app</button>
+                <button className="link small" onClick={() => { setPasting(null); connect(id); }}>{t('Entrar numa janela da app')}</button>
               </div>
             </div>
           )}
         </div>
         {acc ? (
-          <button className="ghost" onClick={() => disconnect(id)}>Desligar</button>
+          <button className="ghost" onClick={() => disconnect(id)}>{t('Desligar')}</button>
         ) : (
           pasting !== id &&
           (WINDOW_LOGIN.includes(id) ? (
             <div className="account-actions">
               <button className="primary" onClick={() => connect(id)} disabled={busy !== null}>
-                {busy === id ? 'Continua na janela de login…' : 'Entrar'}
+                {t(busy === id ? 'Continua na janela de login…' : 'Entrar')}
               </button>
               {id === 'gog' && (
                 <button className="link small" onClick={() => openBrowser(id)} disabled={busy !== null}>
-                  ou no navegador
+                  {t('ou no navegador')}
                 </button>
               )}
             </div>
           ) : (
             <button className="primary" onClick={() => openBrowser(id)} disabled={busy !== null}>
-              {busy === id ? 'A aguardar login…' : 'Entrar no navegador'}
+              {t(busy === id ? 'A aguardar login…' : 'Entrar no navegador')}
             </button>
           ))
         )}
@@ -296,10 +301,9 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="dialog">
-        <h2>Contas</h2>
+        <h2>{t('Contas')}</h2>
         <p className="muted small">
-          Liga as tuas contas para veres também os jogos que tens mas não instalaste. O login é feito na página
-          oficial de cada plataforma; a app só guarda o acesso, encriptado neste PC.
+          {t('Liga as tuas contas para veres também os jogos que tens mas não instalaste. O login é feito na página oficial de cada plataforma; a app só guarda o acesso, encriptado neste PC.')}
         </p>
         {error && <div className="error">{error}</div>}
 
@@ -309,18 +313,18 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
             <div className="account-name">Steam</div>
             <div className="muted small">
               {steamLinked
-                ? `Ligado como ${settings.steamId || status.steamDetectedId || 'conta Steam'}`
-                : 'Não ligado: só mostro os jogos instalados'}
+                ? t('Ligado como {name}', { name: settings.steamId || status.steamDetectedId || t('conta Steam') })
+                : t('Não ligado: só mostro os jogos instalados')}
             </div>
             {!steamLinked && steamStep && (
               <div className="paste-code">
                 <div className="muted small">
-                  {steamId || status.steamDetectedId ? `Conta Steam: ${steamId || status.steamDetectedId}. ` : ''}
-                  Falta a tua Web API key (é grátis):{' '}
+                  {steamId || status.steamDetectedId ? t('Conta Steam: {id}. ', { id: steamId || status.steamDetectedId }) : ''}
+                  {t('Falta a tua Web API key (é grátis):')}{' '}
                   <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
-                    criar chave
+                    {t('criar chave')}
                   </a>
-                  . Em “Domínio” podes pôr <code>localhost</code>. Os detalhes de jogo do teu perfil têm de estar públicos.
+                  {t('. Em “Domínio” podes pôr')} <code>localhost</code>. {t('Os detalhes de jogo do teu perfil têm de estar públicos.')}
                 </div>
                 <div className="row">
                   <input
@@ -328,30 +332,30 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="Cola aqui a tua Web API key"
+                    placeholder={t('Cola aqui a tua Web API key')}
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && apiKey.trim() && finishSteam()}
                     autoFocus
                   />
                   <button className="primary" disabled={!apiKey.trim() || !(steamId || status.steamDetectedId)} onClick={finishSteam}>
-                    Concluir
+                    {t('Concluir')}
                   </button>
                 </div>
                 <button className="link small" onClick={steamSignIn} disabled={busy !== null}>
-                  {busy === 'steam' ? 'Continua no navegador…' : 'Entrar outra vez no navegador'}
+                  {t(busy === 'steam' ? 'Continua no navegador…' : 'Entrar outra vez no navegador')}
                 </button>
               </div>
             )}
           </div>
           {steamLinked ? (
             <button className="ghost" onClick={disconnectSteam}>
-              Desligar
+              {t('Desligar')}
             </button>
           ) : (
             !steamStep && (
               <button className="primary" onClick={startSteam} disabled={busy !== null}>
-                {busy === 'steam' ? 'Continua no navegador…' : 'Entrar no navegador'}
+                {t(busy === 'steam' ? 'Continua no navegador…' : 'Entrar no navegador')}
               </button>
             )
           )}
@@ -361,10 +365,9 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         {accountRow('gog', 'GOG')}
         {accountRow('xbox', 'Xbox / Microsoft Store')}
 
-        <h3>Ligadas pelo PC</h3>
+        <h3>{t('Ligadas pelo PC')}</h3>
         <p className="muted small">
-          A EA, a Ubisoft, a Battle.net e o Hytale não deixam outras apps entrar na conta. Por isso uso a conta com que
-          entraste no launcher deste PC: confirmas tu antes de ligar, e mostro os jogos instalados. Nada sai do teu PC.
+          {t('A EA, a Ubisoft, a Battle.net e o Hytale não deixam outras apps entrar na conta. Por isso uso a conta com que entraste no launcher deste PC: confirmas tu antes de ligar, e mostro os jogos instalados. Nada sai do teu PC.')}
         </p>
         {LOCAL_ONLY.map((p) => {
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);
@@ -374,33 +377,32 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
             <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
               <span className={`dot ${p.id}`} />
               <div className="grow">
-                <div className="account-name">{p.name}</div>
+                <div className="account-name">{t(p.name)}</div>
                 <div className="muted small">{st.text}</div>
                 {!linked && linking === p.id && acc && (
                   <div className="paste-code">
                     {acc.signedIn ? (
                       <>
                         <div className="muted small">
-                          Encontrei a sessão de <b>{acc.name ?? 'uma conta'}</b> no launcher {p.name} deste PC. Ligar esta conta ao
-                          Game Hub? Mostro os jogos que ela tem instalados aqui; não leio nem guardo palavras-passe.
+                          {t('Encontrei a sessão de')} <b>{t(acc.name ?? 'uma conta')}</b>{' '}
+                          {t('no launcher {name} deste PC. Ligar esta conta ao Game Hub? Mostro os jogos que ela tem instalados aqui; não leio nem guardo palavras-passe.', { name: t(p.name) })}
                         </div>
                         <div className="row">
-                          <button className="primary" onClick={() => { setLinking(null); toggleLocal(p.id, p.name, true); }}>Ligar esta conta</button>
-                          <button className="ghost" onClick={() => setLinking(null)}>Cancelar</button>
+                          <button className="primary" onClick={() => { setLinking(null); toggleLocal(p.id, p.name, true); }}>{t('Ligar esta conta')}</button>
+                          <button className="ghost" onClick={() => setLinking(null)}>{t('Cancelar')}</button>
                         </div>
                       </>
                     ) : (
                       <>
                         <div className="muted small">
-                          Não encontrei nenhuma sessão iniciada no launcher {p.name}. Abre o launcher, entra com a tua conta e depois
-                          carrega em “Verificar outra vez”.
+                          {t('Não encontrei nenhuma sessão iniciada no launcher {name}. Abre o launcher, entra com a tua conta e depois carrega em “Verificar outra vez”.', { name: t(p.name) })}
                         </div>
                         <div className="row">
                           {acc.open && (
-                            <button className="primary" onClick={() => window.gameCenter.run(acc.open!)}>Abrir o launcher</button>
+                            <button className="primary" onClick={() => window.gameCenter.run(acc.open!)}>{t('Abrir o launcher')}</button>
                           )}
-                          <button className="ghost" onClick={() => checkLauncher(p.id)}>Verificar outra vez</button>
-                          <button className="ghost" onClick={() => setLinking(null)}>Cancelar</button>
+                          <button className="ghost" onClick={() => checkLauncher(p.id)}>{t('Verificar outra vez')}</button>
+                          <button className="ghost" onClick={() => setLinking(null)}>{t('Cancelar')}</button>
                         </div>
                       </>
                     )}
@@ -409,12 +411,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               </div>
               {linked ? (
                 <button className="ghost" onClick={() => toggleLocal(p.id, p.name, false)}>
-                  Desligar
+                  {t('Desligar')}
                 </button>
               ) : (
                 linking !== p.id && (
-                  <button className="primary" disabled={!st.found} title={st.found ? undefined : 'Instala o launcher desta plataforma primeiro'} onClick={() => startLink(p.id)}>
-                    Ligar
+                  <button className="primary" disabled={!st.found} title={st.found ? undefined : t('Instala o launcher desta plataforma primeiro')} onClick={() => startLink(p.id)}>
+                    {t('Ligar')}
                   </button>
                 )
               )}
@@ -423,7 +425,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         })}
 
         <div className="dialog-actions">
-          <button className="primary" onClick={close}>Concluído</button>
+          <button className="primary" onClick={close}>{t('Concluído')}</button>
         </div>
       </div>
     </div>

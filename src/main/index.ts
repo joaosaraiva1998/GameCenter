@@ -1,3 +1,4 @@
+import { t as tr } from '../shared/i18n';
 import { readRegTree } from './util/registry';
 import { keepSteamGamesUpdated } from './steamAutoUpdate';
 import { attachTrayBehaviour, setupTray } from './tray';
@@ -249,9 +250,9 @@ app.whenReady().then(() => {
   ipcMain.handle('action:run', (_e, a: unknown) => runAction(a));
   ipcMain.handle('dialog:pickExe', async () => {
     const r = await dialog.showOpenDialog({
-      title: 'Escolhe o executável do jogo',
+      title: tr('Escolhe o executável do jogo'),
       properties: ['openFile'],
-      filters: [{ name: 'Programas', extensions: ['exe', 'lnk', 'bat', 'url'] }]
+      filters: [{ name: tr('Programas'), extensions: ['exe', 'lnk', 'bat', 'url'] }]
     });
     if (r.canceled || !r.filePaths[0]) return null;
     pickedExes.add(r.filePaths[0]);
@@ -288,9 +289,9 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('dialog:pickImage', async () => {
     const r = await dialog.showOpenDialog({
-      title: 'Escolhe uma imagem para a capa',
+      title: tr('Escolhe uma imagem para a capa'),
       properties: ['openFile'],
-      filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
+      filters: [{ name: tr('Imagens'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
     });
     if (r.canceled || !r.filePaths[0]) return null;
     // A copy inside the app's data folder, so the cover still works if the original is moved

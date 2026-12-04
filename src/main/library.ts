@@ -15,6 +15,8 @@ import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
 import { getSteamApiKey, getToken, setSteamApiKey } from './accounts/store';
 import { dirSize } from './util/dirSize';
+import { detectLanguage } from './language';
+import { setLang } from '../shared/i18n';
 import { applyMeta, lookup, MetaCache, needsLookup, normalizeTitle } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
@@ -51,6 +53,11 @@ async function writeJson(name: string, data: unknown): Promise<void> {
 /** Settings as stored, without secrets (older versions kept the Steam key here: move it out). */
 export async function getSettings(): Promise<Settings> {
   const s = await readJson<Settings>('settings.json', DEFAULT_SETTINGS);
+  if (!s.language) {
+    s.language = await detectLanguage();
+    await writeJson('settings.json', s);
+  }
+  setLang(s.language); // texts made here (notes, errors, tray) follow it
   if (s.steamApiKey !== undefined) {
     if (s.steamApiKey.trim()) await setSteamApiKey(s.steamApiKey.trim());
     delete s.steamApiKey;
@@ -63,6 +70,7 @@ export async function saveSettings(s: Settings): Promise<Settings> {
   const { steamApiKey, hasSteamApiKey: _ignored, ...rest } = { ...DEFAULT_SETTINGS, ...s };
   if (steamApiKey !== undefined) await setSteamApiKey(steamApiKey.trim() || undefined);
   await writeJson('settings.json', rest);
+  setLang(rest.language);
   return { ...rest, hasSteamApiKey: !!(await getSteamApiKey()) };
 }
 

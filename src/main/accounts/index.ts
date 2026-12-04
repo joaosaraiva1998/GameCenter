@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import { session } from 'electron';
 import { AccountsStatus, ScanResult } from '../../shared/types';
 import { applyEpicVersions, mergeOnline } from './merge';
@@ -65,6 +66,6 @@ export async function withOnlineLibrary(r: ScanResult): Promise<ScanResult> {
     }
     return out;
   } catch (e) {
-    return { ...r, notes: [...(r.notes ?? []), `Não consegui ler a biblioteca da conta: ${(e as Error).message}`] };
+    return { ...r, notes: [...(r.notes ?? []), tr('Não consegui ler a biblioteca da conta: {error}', { error: tr((e as Error).message) })] };
   }
 }

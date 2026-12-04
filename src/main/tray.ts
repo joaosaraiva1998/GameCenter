@@ -1,3 +1,4 @@
+import { t as tr } from '../shared/i18n';
 import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron';
 import { TRAY_ICON_PNG } from './trayIcon';
 
@@ -32,9 +33,9 @@ export function setupTray(win: BrowserWindow, on: boolean): void {
   tray.setToolTip('Game Hub');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir o Game Hub', click: () => show(win) },
+      { label: tr('Abrir o Game Hub'), click: () => show(win) },
       { type: 'separator' },
-      { label: 'Sair', click: () => app.quit() }
+      { label: tr('Sair'), click: () => app.quit() }
     ])
   );
   tray.on('click', () => show(win));
