@@ -59,6 +59,8 @@ export interface Game {
   /** Wide artwork for the featured banner */
   heroUrl?: string;
   launch?: Action;
+  /** The title was guessed from the install folder; an online library may give the real one */
+  titleGuessed?: boolean;
   /** Tried when launch fails, e.g. the game's own exe when the launcher is broken */
   launchFallback?: Action;
   install?: Action;

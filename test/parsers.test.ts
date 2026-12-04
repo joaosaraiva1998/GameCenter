@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
 import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed, prepareAutoUpdate } from '../src/main/scanners/steam';
-import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled } from '../src/main/scanners/epic';
+import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled, epicGameFromInstalled, titleFromFolder } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
 import { contentIds, isEaGame } from '../src/main/scanners/ea';
@@ -161,6 +161,18 @@ describe('epic', () => {
     });
     expect(parseLauncherInstalled(dat)).toEqual([{ InstallLocation: 'D:\\Epic Games\\Cyberpunk2077', AppName: 'Ginger', AppVersion: '1' }]);
     expect(parseLauncherInstalled('not json')).toEqual([]);
+  });
+  it('builds a game from LauncherInstalled.dat when the catalog is missing', () => {
+    const g = epicGameFromInstalled({
+      AppName: 'Ginger', InstallLocation: 'D:\\Epic Games\\Cyberpunk2077',
+      NamespaceId: '77f2b98e2cef40c8a7437518bf420e47', ItemId: '5beededaad9743df90e8f07d92df153f'
+    });
+    expect(g).toMatchObject({ id: 'epic:Ginger', title: 'Cyberpunk 2077', installed: true, titleGuessed: true });
+    expect(g.launch).toEqual({
+      kind: 'url',
+      url: 'com.epicgames.launcher://apps/77f2b98e2cef40c8a7437518bf420e47%3A5beededaad9743df90e8f07d92df153f%3AGinger?action=launch&silent=true'
+    });
+    expect(titleFromFolder('C:/Games/AlanWake2/')).toBe('Alan Wake 2');
   });
   it('skips bonus content listed as a game', () => {
     const base = { id: 'x', namespace: 'n', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'A' }] };

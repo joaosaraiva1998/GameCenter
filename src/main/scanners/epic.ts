@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { Game, ScanResult } from '../../shared/types';
+import { Action, Game, ScanResult } from '../../shared/types';
 import { env, exists, listDir, readText } from '../util/fs';
 
 interface EpicManifest {
@@ -145,6 +145,38 @@ async function resolveGameExe(g: Game): Promise<void> {
 export interface LauncherInstalled {
   AppName: string;
   InstallLocation: string;
+  NamespaceId?: string;
+  ItemId?: string;
+}
+
+/** "Cyberpunk2077" → "Cyberpunk 2077", "AlanWake2" → "Alan Wake 2" */
+export function titleFromFolder(dir: string): string {
+  return (dir.split(/[\\/]+/).filter(Boolean).pop() ?? dir)
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+    .replace(/([0-9])([A-Za-z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Minimal game for an install that is in LauncherInstalled.dat but not in the catalog cache. */
+export function epicGameFromInstalled(e: LauncherInstalled): Game {
+  const ns = e.NamespaceId ?? '';
+  const item = e.ItemId ?? '';
+  const launch: Action = { kind: 'url', url: epicUrl(ns, item, e.AppName, 'launch') };
+  return {
+    id: `epic:${e.AppName}`,
+    platform: 'epic',
+    platformGameId: e.AppName,
+    title: titleFromFolder(e.InstallLocation),
+    titleGuessed: true,
+    installed: true,
+    installPath: e.InstallLocation,
+    update: { status: 'unknown' },
+    updateAction: launch,
+    launch,
+    install: { kind: 'url', url: epicUrl(ns, item, e.AppName, 'install') }
+  };
 }
 
 /**
@@ -171,11 +203,16 @@ export async function scanEpic(): Promise<ScanResult> {
     'Catalog',
     'catcache.bin'
   );
-  if (!(await exists(manifestsDir)) && !(await exists(catCache)))
+  if (
+    !(await exists(manifestsDir)) &&
+    !(await exists(catCache)) &&
+    !(await exists(path.join(programData, 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat')))
+  )
     return { platform: 'epic', ok: true, notFound: true, games: [] };
 
   const games = new Map<string, Game>();
-  const catText = await readText(catCache);
+  // Newer launchers keep the catalog cache in ProgramData instead of LocalAppData
+  const catText = (await readText(catCache)) ?? (await readText(path.join(programData, 'Epic', 'EpicGamesLauncher', 'Data', 'Catalog', 'catcache.bin')));
   if (catText) for (const g of parseCatCache(catText)) games.set(g.platformGameId, g);
 
   for (const f of await listDir(manifestsDir)) {
@@ -195,8 +232,10 @@ export async function scanEpic(): Promise<ScanResult> {
   const installedDat = await readText(path.join(programData, 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'));
   for (const e of parseLauncherInstalled(installedDat ?? '')) {
     const g = games.get(e.AppName);
-    if (!g || g.installed || !(await exists(e.InstallLocation))) continue;
-    const fixed: Game = { ...g, installed: true, installPath: e.InstallLocation, update: { status: 'unknown' }, updateAction: g.launch };
+    if (g?.installed || !(await exists(e.InstallLocation))) continue;
+    const fixed: Game = g
+      ? { ...g, installed: true, installPath: e.InstallLocation, update: { status: 'unknown' }, updateAction: g.launch }
+      : epicGameFromInstalled(e);
     await resolveGameExe(fixed);
     games.set(e.AppName, fixed);
   }
