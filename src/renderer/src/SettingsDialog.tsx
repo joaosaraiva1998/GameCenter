@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ManualGame, PLATFORM_LABELS, PlatformId, ScanResult, Settings } from '../../shared/types';
 
 interface Props {
@@ -8,21 +8,26 @@ interface Props {
   onSave(s: Settings): void;
 }
 
-const ALL: PlatformId[] = ['steam', 'epic', 'gog', 'xbox', 'ea', 'ubisoft', 'battlenet', 'manual'];
+const ALL: PlatformId[] = ['steam', 'epic', 'gog', 'xbox', 'ea', 'ubisoft', 'battlenet', 'other', 'manual'];
 
 export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
   const [s, setS] = useState<Settings>(settings);
   const [title, setTitle] = useState('');
   const [exe, setExe] = useState('');
   const [cover, setCover] = useState('');
+  const [logPath, setLogPath] = useState('');
+  useEffect(() => {
+    void window.gameCenter.logPath().then(setLogPath);
+  }, []);
 
   const status = (p: PlatformId) => {
     if (s.disabledPlatforms.includes(p)) return 'Desligado';
     const r = results.find((x) => x.platform === p);
     if (!r) return '—';
     if (!r.ok) return `Erro: ${r.error}`;
-    if (r.notFound) return 'Não encontrado neste PC';
-    return `${r.games.length} jogos`;
+    if (p === 'manual') return r.games.length ? `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}` : 'Nenhum jogo adicionado';
+    if (r.notFound) return 'Não encontrada neste PC';
+    return `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}`;
   };
 
   const togglePlatform = (p: PlatformId) =>
@@ -55,6 +60,13 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
       <div className="dialog">
         <h2>Definições</h2>
 
+        <h3>Janela</h3>
+        <label className="row">
+          <input type="checkbox" checked={!!s.minimizeToTray} onChange={(e) => setS({ ...s, minimizeToTray: e.target.checked })} />
+          <span className="grow">Ficar na área de notificação (junto ao relógio) ao minimizar ou fechar</span>
+        </label>
+        <p className="muted small">Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.</p>
+
         <h3>Plataformas</h3>
         <div className="platform-list">
           {ALL.map((p) => (
@@ -71,10 +83,25 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
         <div className="manual-form">
           <input placeholder="Nome" value={title} onChange={(e) => setTitle(e.target.value)} />
           <div className="row">
-            <input className="grow" placeholder="Caminho do .exe" value={exe} onChange={(e) => setExe(e.target.value)} />
+            {/* Chosen in the file dialog only: the app runs just the programs you pick there */}
+            <input className="grow" placeholder="Escolhe o .exe do jogo" value={exe} readOnly onClick={pick} />
             <button className="secondary" onClick={pick}>Escolher…</button>
           </div>
-          <input placeholder="URL da capa (opcional)" value={cover} onChange={(e) => setCover(e.target.value)} />
+          <div className="row">
+            <input
+              className="grow"
+              placeholder="Capa (opcional): endereço ou foto"
+              value={cover.startsWith('ghimg://') ? 'Foto escolhida do PC' : cover}
+              readOnly={cover.startsWith('ghimg://')}
+              onChange={(e) => setCover(e.target.value)}
+            />
+            {cover.startsWith('ghimg://') ? (
+              <button className="secondary" onClick={() => setCover('')}>Remover</button>
+            ) : (
+              <button className="secondary" onClick={async () => setCover((await window.gameCenter.pickImage()) ?? cover)}>Escolher foto…</button>
+            )}
+          </div>
+          {cover && <img className="cover-preview" src={cover} alt="" />}
           <button className="secondary" onClick={addManual} disabled={!title.trim() || !exe.trim()}>Adicionar</button>
         </div>
         {s.manualGames.length > 0 && (
@@ -88,7 +115,18 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           </ul>
         )}
 
+        <h3>Registos de erros</h3>
+        <p className="muted small">
+          A app guarda os erros num ficheiro neste PC, para ajudar a perceber problemas. Não leva palavras-passe, códigos
+          nem chaves, e não é enviado para lado nenhum.
+        </p>
+        <div className="row">
+          <code className="grow log-path" title={logPath}>{logPath}</code>
+          <button className="secondary" onClick={() => window.gameCenter.openLogs()}>Abrir pasta</button>
+        </div>
+
         <div className="dialog-actions">
+          <span className="app-version muted small">Game Hub v{window.gameCenter.version}</span>
           <button className="ghost" onClick={onClose}>Cancelar</button>
           <button className="primary" onClick={() => onSave(s)}>Guardar e atualizar</button>
         </div>

@@ -1,6 +1,7 @@
 import { Game, PlatformId } from '../../shared/types';
+import { hasPendingUpdate } from './updates';
 
-export type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites' | 'hidden';
+export type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'hidden';
 export type PlaytimeFilter = 'any' | 'never' | 'lt10' | '10to50' | 'gt50';
 export type SizeFilter = 'any' | 'lt10' | '10to50' | 'gt50';
 export type SortKey = 'az' | 'za' | 'playtime' | 'size' | 'platform' | 'installedFirst';
@@ -9,6 +10,8 @@ export type ViewMode = 'grid' | 'compact' | 'list';
 export interface Filters {
   query: string;
   platforms: PlatformId[];
+  /** Shows games with any of these genres */
+  genres: string[];
   status: StatusFilter;
   playtime: PlaytimeFilter;
   size: SizeFilter;
@@ -19,6 +22,7 @@ export interface Filters {
 export const DEFAULT_FILTERS: Filters = {
   query: '',
   platforms: [],
+  genres: [],
   status: 'all',
   playtime: 'any',
   size: 'any',
@@ -30,6 +34,7 @@ export const DEFAULT_FILTERS: Filters = {
 export function activeFilterCount(f: Filters): number {
   return (
     (f.platforms.length ? 1 : 0) +
+    (f.genres.length ? 1 : 0) +
     (f.status !== 'all' ? 1 : 0) +
     (f.playtime !== 'any' ? 1 : 0) +
     (f.size !== 'any' ? 1 : 0)
@@ -71,11 +76,13 @@ export function applyFilters(games: Game[], f: Filters, favorites: Set<string>, 
     (g) =>
       (f.status === 'hidden' ? hidden.has(g.id) : !hidden.has(g.id)) &&
       (f.platforms.length === 0 || f.platforms.includes(g.platform)) &&
+      (f.genres.length === 0 || (g.genres ?? []).some((x) => f.genres.includes(x))) &&
       (f.status === 'all' ||
         f.status === 'hidden' ||
         (f.status === 'installed' && g.installed) ||
         (f.status === 'notInstalled' && !g.installed) ||
-        (f.status === 'favorites' && favorites.has(g.id))) &&
+        (f.status === 'favorites' && favorites.has(g.id)) ||
+        (f.status === 'updates' && hasPendingUpdate(g))) &&
       matchPlaytime(g, f.playtime) &&
       matchSize(g, f.size) &&
       (!q || normalize(g.title).includes(q))
@@ -102,4 +109,11 @@ export function pickFeatured(games: Game[], favorites: Set<string>): Game | unde
       Number(!!b.heroUrl) - Number(!!a.heroUrl) ||
       (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0)
   )[0];
+}
+
+/** Genres present in the library, most common first. */
+export function genreCounts(games: Game[]): [string, number][] {
+  const c = new Map<string, number>();
+  for (const g of games) for (const x of g.genres ?? []) c.set(x, (c.get(x) ?? 0) + 1);
+  return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt'));
 }

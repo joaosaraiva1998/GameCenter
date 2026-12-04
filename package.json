@@ -1,6 +1,6 @@
 {
   "name": "game-hub",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Biblioteca unificada de jogos para Windows",
   "main": "out/main/index.js",
   "scripts": {
@@ -8,11 +8,14 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:pc": "electron-vite build && node test/pc/run.mjs",
     "dist:win": "electron-vite build && electron-builder --win"
   },
   "author": "joaosaraiva1998",
   "license": "MIT",
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -21,6 +24,7 @@
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
@@ -35,7 +39,8 @@
     "appId": "pt.joaosaraiva.gamehub",
     "productName": "Game Hub",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build"
     },
     "files": [
       "out/**",
@@ -51,18 +56,21 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
-      ]
+      ],
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Game Hub",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Game-Hub-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Game Hub"
     }
   }
 }

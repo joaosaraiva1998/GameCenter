@@ -1,0 +1,47 @@
+name: Testes
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: windows-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      # The repository uses SHA-256 object ids, which actions/checkout can't fetch by commit.
+      - name: Checkout
+        shell: bash
+        env:
+          BRANCH: ${{ github.ref_name }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --depth 50 --branch "$BRANCH" "https://x-access-token:$TOKEN@github.com/$REPO.git" .
+          git log -1 --format='%H %s'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verificação de tipos
+        run: npm run typecheck
+      # Tests that already passed are not repeated: only the tests affected by
+      # the files changed in this push run (all of them on a manual run).
+      - name: Testes das partes alteradas
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "$(printf '0%.0s' {1..64})" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            echo "Alterações desde $BEFORE:"; git diff --name-only "$BEFORE" HEAD
+            npx vitest run --changed "$BEFORE" --passWithNoTests
+          else
+            npx vitest run
+          fi
+      - name: Build
+        run: npm run build

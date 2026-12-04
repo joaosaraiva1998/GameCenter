@@ -10,6 +10,11 @@ export function mergeOnline(local: ScanResult, online: Game[]): ScanResult {
     if (have) {
       if (!have.coverUrl) have.coverUrl = g.coverUrl;
       if (!have.heroUrl) have.heroUrl = g.heroUrl;
+      if (have.titleGuessed) {
+        have.title = g.title;
+        have.genres ??= g.genres;
+        delete have.titleGuessed;
+      }
       continue;
     }
     // Without GOG Galaxy the goggalaxy:// links do nothing; send the user to their web library instead.
@@ -25,4 +30,19 @@ export function mergeOnline(local: ScanResult, online: Game[]): ScanResult {
     notes: (local.notes ?? []).filter((n) => !/Mostro só os instalados|Abre o launcher|Instala o GOG Galaxy|cache do launcher/.test(n)),
     games: [...byId.values()]
   };
+}
+
+/** Marks installed Epic games as up to date or with an update, comparing with the latest builds. */
+export function applyEpicVersions(r: ScanResult, latest: Map<string, string>): ScanResult {
+  for (const g of r.games) {
+    if (!g.installed || !g.update?.installedVersion) continue;
+    const newest = latest.get(g.platformGameId);
+    if (!newest) continue;
+    g.update = {
+      ...g.update,
+      latestVersion: newest,
+      status: newest === g.update.installedVersion ? 'upToDate' : 'available'
+    };
+  }
+  return r;
 }

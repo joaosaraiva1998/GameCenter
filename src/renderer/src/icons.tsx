@@ -17,7 +17,16 @@ export const RefreshIcon = base('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7');
 export const SearchIcon = base('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3');
 export const PlayIcon = base('M7 4v16l13-8z');
 export const DownloadIcon = base('M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14');
-export const MoreIcon = base('M5 12h.01M12 12h.01M19 12h.01');
+/** Three solid dots: thin stroked dots got lost (and clipped) on small buttons */
+export function MoreIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" {...p}>
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
 export const FilterIcon = base('M4 5h16l-6 8v6l-4-2v-4z');
 export const GridIcon = LibraryIcon;
 export const CompactIcon = base('M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z');
@@ -30,3 +39,5 @@ export function StarIcon({ filled, ...p }: SVGProps<SVGSVGElement> & { filled?: 
     </svg>
   );
 }
+export const UpdateIcon = base('M4 12a8 8 0 0 1 13.7-5.7L20 8.6M20 4v4.6h-4.6M20 12a8 8 0 0 1-13.7 5.7L4 15.4M4 20v-4.6h4.6');
+export const MenuIcon = base('M4 6h16M4 12h16M4 18h16');

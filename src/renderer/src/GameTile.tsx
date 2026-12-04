@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
-import { DownloadIcon, MoreIcon, PlayIcon, StarIcon } from './icons';
+import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
+import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
 export type RunKind = 'launch' | 'install' | 'folder';
@@ -9,10 +12,13 @@ export interface TileProps {
   game: Game;
   favorite: boolean;
   hidden: boolean;
-  view?: ViewMode;
+  /** 'card' is the store-style card used in the Início rows */
+  view?: ViewMode | 'card';
   onRun(which: RunKind): void;
   onToggleFavorite(): void;
   onToggleHidden(): void;
+  /** Opens the game's details */
+  onOpen(): void;
 }
 
 export function initials(t: string): string {
@@ -42,10 +48,33 @@ export function formatSize(b?: number): string | null {
 }
 
 export function Cover({ game, className }: { game: Game; className?: string }) {
-  const [ok, setOk] = useState(true);
-  useEffect(() => setOk(true), [game.coverUrl]);
-  if (game.coverUrl && ok)
-    return <img className={className} src={game.coverUrl} alt="" loading="lazy" draggable={false} onError={() => setOk(false)} />;
+  const sources = [game.coverUrl, ...(game.coverFallbacks ?? [])].filter((u): u is string => !!u);
+  const key = sources.join('|');
+  const [i, setI] = useState(0);
+  const [fit, setFit] = useState(false);
+  useEffect(() => {
+    setI(0);
+    setFit(false);
+  }, [key]);
+  // A wide picture (e.g. a logo from Wikipedia) in a tall box is shown whole instead of cropped
+  const onLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    const box = img.clientWidth / Math.max(1, img.clientHeight);
+    const pic = img.naturalWidth / Math.max(1, img.naturalHeight);
+    setFit(box > 0 && pic / box > 1.8);
+  };
+  if (i < sources.length)
+    return (
+      <img
+        className={`${className ?? ''}${fit ? ' fit' : ''}`}
+        src={sources[i]}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onLoad={onLoad}
+        onError={() => setI((n) => n + 1)}
+      />
+    );
   const h = hue(game.title);
   return (
     <div className={`placeholder ${className ?? ''}`} style={{ background: `linear-gradient(160deg, hsl(${h} 40% 30%), hsl(${(h + 60) % 360} 45% 12%))` }}>
@@ -55,13 +84,30 @@ export function Cover({ game, className }: { game: Game; className?: string }) {
   );
 }
 
-function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, close }: TileProps & { close(): void }) {
+function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHidden, onOpen, close, anchor }: TileProps & { close(): void; anchor: DOMRect | null }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
     const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
+    const onScroll = () => close();
     document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    window.addEventListener('wheel', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('wheel', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, [close]);
+  // Rendered on <body> with a fixed position so rows and grids never clip it
+  useLayoutEffect(() => {
+    if (!ref.current || !anchor) return;
+    const { width, height } = ref.current.getBoundingClientRect();
+    const left = Math.min(Math.max(8, anchor.right - width), window.innerWidth - width - 8);
+    const below = anchor.bottom + 6;
+    const top = below + height < window.innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
+    setPos({ left, top });
+  }, [anchor]);
   const item = (label: string, fn: () => void) => (
     <button
       onClick={(e) => {
@@ -73,46 +119,129 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {label}
     </button>
   );
-  return (
-    <div className="menu" ref={ref}>
+  return createPortal(
+    <div
+      className="menu"
+      ref={ref}
+      style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? -9999, right: 'auto', bottom: 'auto' }}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
       {game.installed ? item('Jogar', () => onRun('launch')) : game.install && item('Instalar', () => onRun('install'))}
+      {item('Ver detalhes', onOpen)}
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export function GameTile(props: TileProps) {
-  const { game, favorite, view = 'grid', onRun, onToggleFavorite } = props;
-  const [menu, setMenu] = useState(false);
+  const { game, favorite, view = 'grid', onRun, onToggleFavorite, onOpen } = props;
+  const pending = hasPendingUpdate(game);
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+  const [menu, setMenuAnchor] = useState<DOMRect | null>(null);
+  const toggleMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenuAnchor((m) => (m ? null : r));
+  };
+  const closeMenu = () => setMenuAnchor(null);
   const primary = () => onRun(game.installed ? 'launch' : 'install');
   const meta = [PLATFORM_LABELS[game.platform], formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
     .filter(Boolean)
     .join(' · ');
 
+  if (view === 'card') {
+    const detail = [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || 'Instalado';
+    return (
+      <div
+        className={`card ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
+        tabIndex={0}
+        onClick={onOpen}
+        onDoubleClick={primary}
+        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenuAnchor(new DOMRect(e.clientX, e.clientY, 0, 0));
+        }}
+      >
+        <div className="card-art">
+          <Cover game={game} />
+          <button
+            className={`card-fav ${favorite ? 'on' : ''}`}
+            title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+            aria-pressed={favorite}
+            onClick={stop(onToggleFavorite)}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <StarIcon filled={favorite} width={16} height={16} />
+          </button>
+          <div className="card-badges">
+            <span className={`card-badge ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
+            {pending && <span className="card-badge upd"><UpdateIcon width={12} height={12} /> Atualização</span>}
+          </div>
+          <button
+            className={`card-play ${game.installed ? 'btn-play' : 'btn-install'}`}
+            title={game.installed ? 'Jogar' : 'Instalar'}
+            onClick={stop(primary)}
+            onDoubleClick={(e) => e.stopPropagation()}
+            disabled={!(game.installed ? game.launch : game.install)}
+          >
+            {game.installed ? <PlayIcon width={18} /> : <DownloadIcon width={18} />}
+          </button>
+        </div>
+        <div className="card-info">
+          <button className="card-more" title="Mais opções" onClick={toggleMenu} onDoubleClick={(e) => e.stopPropagation()}>
+            <MoreIcon width={16} height={16} />
+          </button>
+          <div className="card-title">{game.title}</div>
+          <div className="card-sub">{(game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform]}</div>
+          {game.installed ? (
+            <div className="card-detail">{detail}</div>
+          ) : (
+            <button
+              className="card-detail card-install"
+              title="Abrir a instalação"
+              onClick={stop(primary)}
+              onDoubleClick={(e) => e.stopPropagation()}
+              disabled={!game.install}
+            >
+              <DownloadIcon width={14} height={14} /> Instalar
+            </button>
+          )}
+        </div>
+        {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
+      </div>
+    );
+  }
+
   if (view === 'list') {
     return (
-      <div className={`list-row ${game.installed ? '' : 'not-installed'}`} onDoubleClick={primary}>
+      <div className={`list-row clickable ${game.installed ? '' : 'not-installed'}`} onClick={onOpen} onDoubleClick={primary}>
         <Cover game={game} className="list-cover" />
         <div className="grow">
           <div className="title">{game.title}</div>
           <div className="muted small">{meta}</div>
         </div>
-        <span className={`status ${game.installed ? 'on' : ''}`}>{game.installed ? 'Instalado' : 'Por instalar'}</span>
-        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
+        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar'}</span>
+        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={stop(onToggleFavorite)}>
           <StarIcon filled={favorite} />
         </button>
-        <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={primary} disabled={!(game.installed ? game.launch : game.install)}>
+        <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={stop(primary)} disabled={!(game.installed ? game.launch : game.install)}>
           {game.installed ? <PlayIcon width={16} /> : <DownloadIcon width={16} />}
           {game.installed ? 'Jogar' : 'Instalar'}
         </button>
-        <div className="menu-anchor">
-          <button className="icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
+        <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
+          <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
             <MoreIcon />
           </button>
-          {menu && <TileMenu {...props} close={() => setMenu(false)} />}
+          {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
         </div>
       </div>
     );
@@ -122,34 +251,41 @@ export function GameTile(props: TileProps) {
     <div
       className={`tile ${view} ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
       tabIndex={0}
+      onClick={onOpen}
       onDoubleClick={primary}
-      onKeyDown={(e) => e.key === 'Enter' && primary()}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       onContextMenu={(e) => {
         e.preventDefault();
-        setMenu(true);
+        setMenuAnchor(new DOMRect(e.clientX, e.clientY, 0, 0));
       }}
     >
       <div className="tile-art">
         <Cover game={game} />
         {favorite && <span className="tile-fav" title="Favorito"><StarIcon filled width={16} height={16} /></span>}
         {!game.installed && <span className="tile-dl" title="Não instalado"><DownloadIcon width={16} height={16} /></span>}
+        {pending && <span className="tile-upd" title="Atualização disponível"><UpdateIcon width={13} height={13} /> Atualização</span>}
         <span className={`tile-platform ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
         <div className="tile-overlay">
           <div className="tile-title">{game.title}</div>
-          <div className="tile-actions">
-            <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={primary} disabled={!(game.installed ? game.launch : game.install)}>
-              {game.installed ? <PlayIcon width={15} /> : <DownloadIcon width={15} />}
-              {game.installed ? 'Jogar' : 'Instalar'}
-            </button>
+          <div className="tile-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {/* In the grid the download badge already says it's not installed: no Instalar bar at the bottom */}
+            {game.installed ? (
+              <button className="btn-play" onClick={primary} disabled={!game.launch}>
+                <PlayIcon width={15} />
+                Jogar
+              </button>
+            ) : (
+              <span className="grow" />
+            )}
             <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
               <StarIcon filled={favorite} width={18} height={18} />
             </button>
-            <button className="icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
+            <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
               <MoreIcon />
             </button>
           </div>
         </div>
-        {menu && <TileMenu {...props} close={() => setMenu(false)} />}
+        {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
       </div>
       {view === 'grid' && (
         <div className="tile-caption">

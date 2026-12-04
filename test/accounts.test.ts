@@ -53,3 +53,25 @@ describe('steam openid', () => {
     expect(steamIdFromReturn(new URL('http://127.0.0.1/steam'))).toBeUndefined();
   });
 });
+
+import { tidyXbox } from '../src/main/library';
+
+describe('Xbox account games', () => {
+  const game = (platform: string, title: string, installed: boolean) =>
+    ({ id: `${platform}:${title}`, platform, platformGameId: title, title, installed }) as never;
+  const results = () =>
+    [
+      { platform: 'steam', ok: true, games: [game('steam', 'Palworld', true)] },
+      { platform: 'xbox', ok: true, games: [game('xbox', 'Palworld', false), game('xbox', 'Starfield', false), game('xbox', 'Halo Wars', true)] }
+    ] as never as import('../src/shared/types').ScanResult[];
+  it('only played games (not owned) stay hidden unless the user asks', () => {
+    const r = results();
+    tidyXbox(r, false);
+    expect(r[1].games.map((g) => g.title)).toEqual(['Halo Wars']);
+  });
+  it('never shows an Xbox copy of a game already in the library from another platform', () => {
+    const r = results();
+    tidyXbox(r, true);
+    expect(r[1].games.map((g) => g.title)).toEqual(['Starfield', 'Halo Wars']);
+  });
+});

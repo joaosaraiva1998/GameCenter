@@ -42,10 +42,34 @@ async function requestToken(params: Record<string, string>): Promise<Token> {
   };
 }
 
+/** Login page to open in the user's browser; it ends on a page that shows the code. */
+export const EPIC_BROWSER_LOGIN = LOGIN_URL;
+
+/** Accepts the whole JSON the redirect page shows, or just the code. */
+export function parseEpicCode(text: string): string | undefined {
+  const t = text.trim();
+  try {
+    const j = JSON.parse(t) as { authorizationCode?: string | null };
+    if (j.authorizationCode) return j.authorizationCode;
+  } catch {
+    /* not JSON */
+  }
+  return t.match(/"authorizationCode"\s*:\s*"([0-9a-f]{32})"/i)?.[1] ?? t.match(/^[0-9a-f]{32}$/i)?.[0];
+}
+
+export async function loginEpicWithCode(text: string): Promise<Token> {
+  const code = parseEpicCode(text);
+  if (!code) throw new Error('Não encontrei o código. Copia o valor de "authorizationCode" da página da Epic.');
+  const t = await requestToken({ grant_type: 'authorization_code', code });
+  await setToken('epic', t);
+  return t;
+}
+
 export async function loginEpic(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,
-    partition: 'persist:epic-login',
+    // In-memory session: no cookies or passwords from the login page are kept on disk
+    partition: 'epic-login',
     title: 'Entrar na Epic Games',
     capture: async (url, win) => {
       if (!url.startsWith('https://www.epicgames.com/id/api/redirect')) return undefined;
@@ -122,4 +146,24 @@ export async function epicAccount(): Promise<{ displayName: string } | undefined
   return t && { displayName: t.displayName };
 }
 
-export const logoutEpic = () => setToken('epic', undefined);
+/** Ends the session at Epic too (best effort), then forgets it on this PC. */
+export async function logoutEpic(): Promise<void> {
+  const t = await getToken('epic');
+  if (t) {
+    await fetch(`https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/sessions/kill/${t.accessToken}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${t.accessToken}` }
+    }).catch(() => undefined);
+  }
+  await setToken('epic', undefined);
+}
+
+const ASSETS = 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/public/assets/Windows?label=Live';
+
+/** Latest build version per appName from the Epic launcher service, or undefined if not connected. */
+export async function fetchEpicLatestVersions(): Promise<Map<string, string> | undefined> {
+  const t = await validToken();
+  if (!t) return undefined;
+  const assets = await getJson<{ appName: string; buildVersion: string }[]>(ASSETS, t.accessToken);
+  return new Map(assets.map((a) => [a.appName, a.buildVersion]));
+}

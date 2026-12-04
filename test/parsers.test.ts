@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
-import { libraryPaths, parseAppManifest, mostRecentSteamId } from '../src/main/scanners/steam';
-import { parseEpicManifest, parseCatCache } from '../src/main/scanners/epic';
+import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed, prepareAutoUpdate } from '../src/main/scanners/steam';
+import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled, epicGameFromInstalled, titleFromFolder, pickBaseInstalls } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
 import { contentIds, isEaGame } from '../src/main/scanners/ea';
@@ -69,6 +69,30 @@ describe('steam', () => {
   });
 });
 
+describe('steam auto update', () => {
+  it('makes Steam download a pending update right away', () => {
+    const acf = '"AppState"\n{\n\t"StateFlags"\t\t"518"\n\t"ScheduledAutoUpdate"\t\t"1796434931"\n\t"AutoUpdateBehavior"\t\t"0"\n}';
+    const out = prepareAutoUpdate(acf, 1796000000)!;
+    expect(out).toContain('"StateFlags"\t\t"6"');
+    expect(out).toContain('"ScheduledAutoUpdate"\t\t"1795999940"');
+    expect(out).toContain('"AutoUpdateBehavior"\t\t"2"');
+    expect(prepareAutoUpdate(out, 1796000000)).toBeNull();
+    expect(prepareAutoUpdate('"AppState" { "StateFlags" "4" "AutoUpdateBehavior" "0" }')).toBeNull();
+  });
+});
+
+describe('steam last played', () => {
+  it('reads LastPlayed from localconfig.vdf', () => {
+    const vdf = `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+      "1203220" { "LastPlayed" "1796338963" "Playtime" "120" }
+      "440" { "Playtime" "3" }
+    } } } } }`;
+    const m = parseLastPlayed(vdf);
+    expect(m.get('1203220')).toBe(1796338963);
+    expect(m.has('440')).toBe(false);
+  });
+});
+
 describe('registry', () => {
   const out = [
     'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher\\Installs',
@@ -110,6 +134,61 @@ describe('epic', () => {
       url: 'com.epicgames.launcher://apps/fn%3Aabc%3AFortnite?action=launch&silent=true'
     });
     expect(parseEpicManifest(JSON.stringify({ ...m, AppName: 'DLC1' }))).toBeNull();
+  });
+  it('falls back to the game exe when the launcher link is broken', () => {
+    const g = parseEpicManifest(JSON.stringify({
+      DisplayName: 'Cyberpunk 2077', AppName: 'Ginger', MainGameAppName: 'Ginger',
+      InstallLocation: 'C:\\Games\\Cyberpunk 2077', LaunchExecutable: 'REDprelauncher.exe'
+    }))!;
+    expect(g.launchFallback).toMatchObject({ kind: 'exe' });
+    expect((g.launchFallback as { path: string }).path).toContain('REDprelauncher.exe');
+  });
+  it('finds the real game exe behind a pre-launcher', () => {
+    const exe = pickGameExe('Cyberpunk 2077', [
+      { dir: 'D:/G/bin/x64', files: ['Cyberpunk2077.exe', 'CrashReporter.exe', 'version.dll'] },
+      { dir: 'D:/G', files: ['REDprelauncher.exe'] }
+    ]);
+    expect(exe?.replace(/\\/g, '/')).toBe('D:/G/bin/x64/Cyberpunk2077.exe');
+    expect(pickGameExe('Alan Wake 2', [{ dir: 'D:/A', files: ['AlanWake2.exe'] }])?.replace(/\\/g, '/')).toBe('D:/A/AlanWake2.exe');
+    expect(pickGameExe('X', [{ dir: 'D:/X', files: ['Launcher.exe'] }])).toBeUndefined();
+  });
+  it('reads installs from LauncherInstalled.dat', () => {
+    const dat = JSON.stringify({
+      InstallationList: [
+        { InstallLocation: 'D:\\Epic Games\\Cyberpunk2077', AppName: 'Ginger', AppVersion: '1' },
+        { InstallLocation: 'C:\\UE', AppName: 'UE_5.3' }
+      ]
+    });
+    expect(parseLauncherInstalled(dat)).toEqual([{ InstallLocation: 'D:\\Epic Games\\Cyberpunk2077', AppName: 'Ginger', AppVersion: '1' }]);
+    expect(parseLauncherInstalled('not json')).toEqual([]);
+  });
+  it('builds a game from LauncherInstalled.dat when the catalog is missing', () => {
+    const g = epicGameFromInstalled({
+      AppName: 'Ginger', InstallLocation: 'D:\\Epic Games\\Cyberpunk2077',
+      NamespaceId: '77f2b98e2cef40c8a7437518bf420e47', ItemId: '5beededaad9743df90e8f07d92df153f'
+    });
+    expect(g).toMatchObject({ id: 'epic:Ginger', title: 'Cyberpunk 2077', installed: true, titleGuessed: true });
+    expect(g.launch).toEqual({
+      kind: 'url',
+      url: 'com.epicgames.launcher://apps/77f2b98e2cef40c8a7437518bf420e47%3A5beededaad9743df90e8f07d92df153f%3AGinger?action=launch&silent=true'
+    });
+    expect(titleFromFolder('C:/Games/AlanWake2/')).toBe('Alan Wake 2');
+  });
+  it('keeps the base game when add-ons share its folder', () => {
+    const dir = 'D:\\Epic Games\\Cyberpunk2077';
+    const list = [
+      { AppName: '02855a2f4c044aa1a813b19f8c447fe1', InstallLocation: dir },
+      { AppName: 'c7250f76', InstallLocation: dir + '\\' },
+      { AppName: 'Ginger', InstallLocation: dir },
+      { AppName: 'Other', InstallLocation: 'D:\\X' }
+    ];
+    expect(pickBaseInstalls(list, (a) => a === 'Ginger').map((e) => e.AppName)).toEqual(['Ginger', 'Other']);
+    expect(pickBaseInstalls(list, () => false).map((e) => e.AppName)).toEqual(['Ginger', 'Other']);
+  });
+  it('skips bonus content listed as a game', () => {
+    const base = { id: 'x', namespace: 'n', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'A' }] };
+    expect(epicGameFromCatalog({ ...base, title: 'Cyberpunk 2077 Bonus Content' })).toBeNull();
+    expect(epicGameFromCatalog({ ...base, title: 'Cyberpunk 2077' })).not.toBeNull();
   });
   it('decodes the catalog cache', () => {
     const items = [
