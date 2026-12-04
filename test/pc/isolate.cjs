@@ -27,7 +27,6 @@ const STUBS = {
     return globalThis.__failPrefixes.some((p) => target.startsWith(p)) ? { ok: false, error: 'stub failure' } : { ok: true };
   },
   'steam:keepUpdated': (_e, ids) => (record({ kind: 'steamKeepUpdated', ids: ids ?? null }), { ok: true, changed: ids?.length ?? 2 }),
-  'dialog:pickExe': () => null,
   'accounts:connect': (_e, id) => (record({ kind: 'connect', id }), { ok: false, error: 'stub' }),
   'accounts:disconnect': (_e, id) => (record({ kind: 'disconnect', id }), {}),
   'accounts:steam': () => (record({ kind: 'steamLogin' }), { ok: false, error: 'stub' }),
@@ -44,13 +43,32 @@ const STUBS = {
 // dialog:pickImage copies a picked picture into the (temp) covers folder; the native file dialog is
 // replaced below, so no window opens: it "picks" GH_TEST_PICK_IMAGE, or cancels.
 // logs:path only returns where the (temp) log file is; logs:open stays a recorder (would open Explorer).
-const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin', 'platform:forget', 'dialog:pickImage', 'logs:path']);
+// dialog:pickExe is real too (the dialog is replaced): it "picks" GH_TEST_PICK_EXE, or cancels.
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status', 'accounts:launcher', 'accounts:clipboardLogin', 'platform:forget', 'dialog:pickImage', 'dialog:pickExe', 'logs:path']);
 const { dialog } = require('electron');
 dialog.showOpenDialog = async (...args) => {
-  const pick = process.env.GH_TEST_PICK_IMAGE;
-  record({ kind: 'openDialog', title: (args.find((a) => a && a.title) ?? {}).title ?? null, picked: !!pick });
+  const title = (args.find((a) => a && a.title) ?? {}).title ?? '';
+  const pick = /execut/i.test(title) ? process.env.GH_TEST_PICK_EXE : process.env.GH_TEST_PICK_IMAGE;
+  record({ kind: 'openDialog', title, picked: !!pick });
   return pick ? { canceled: false, filePaths: [pick] } : { canceled: true, filePaths: [] };
 };
+// Programs are never started from the test: child_process.spawn (used only to run a game's .exe)
+// becomes a recorder that pretends the program started.
+const childProcess = require('node:child_process');
+const { EventEmitter } = require('node:events');
+childProcess.spawn = (file, args) => {
+  record({ kind: 'spawn', file, args: args ?? [] });
+  const fake = new EventEmitter();
+  fake.unref = () => fake;
+  setImmediate(() => fake.emit('spawn'));
+  return fake;
+};
+// GH_TEST_REAL_ACTIONS=1: the app's real action:run (with its allowlist) runs; links and folders still
+// only reach the shell recorders below and programs only reach the spawn recorder above.
+if (process.env.GH_TEST_REAL_ACTIONS === '1') {
+  delete STUBS['action:run'];
+  REAL.add('action:run');
+}
 // GH_TEST_LOGIN_WINDOW=1: let "Entrar" open the platform's real login page in an app window, to check
 // it opens and that closing it is harmless. Nothing is typed; a token could only land in the temp folder.
 if (process.env.GH_TEST_LOGIN_WINDOW === '1') {
