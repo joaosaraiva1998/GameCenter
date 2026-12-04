@@ -57,6 +57,13 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             <div>
               <div className="hero-kicker">{PLATFORM_LABELS[game.platform]}</div>
               <h1>{game.title}</h1>
+              {!!game.genres?.length && (
+                <div className="genres-line">
+                  {game.genres.map((x) => (
+                    <span key={x} className="genre-tag">{x}</span>
+                  ))}
+                </div>
+              )}
               {pending && (
                 <div className={`update-pill ${u?.status}`}>
                   <UpdateIcon width={14} /> {updateLabel(game)}
@@ -79,7 +86,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
           )}
           {game.installed && game.updateAction && (
             <button className={`big ${pending ? 'btn-update' : 'btn-ghost'}`} onClick={() => onRun('update')}>
-              <UpdateIcon width={18} /> {pending ? 'Atualizar' : 'Procurar atualizações'}
+              <UpdateIcon width={18} /> {pending ? (game.platform === 'steam' ? 'Atualizar agora' : 'Atualizar') : 'Procurar atualizações'}
             </button>
           )}
           <button className={`btn-ghost big ${favorite ? 'fav-on' : ''}`} onClick={onToggleFavorite}>
@@ -94,7 +101,19 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
               .map(([k, v]) => (
                 <div key={k}>
                   <dt>{k}</dt>
-                  <dd>{v}</dd>
+                  {k === 'Pasta' ? (
+                    // Paths break only after a "\", never in the middle of a folder name
+                    <dd className="path" title={v!}>
+                      {v!.split(/(?<=[\\/])/).map((part, i) => (
+                        <span key={i}>
+                          {part}
+                          <wbr />
+                        </span>
+                      ))}
+                    </dd>
+                  ) : (
+                    <dd>{v}</dd>
+                  )}
                 </div>
               ))}
           </dl>
@@ -112,7 +131,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             </p>
           )}
           {game.platform === 'steam' && pending && (
-            <p className="muted small">"Atualizar" abre as transferências da Steam, onde a atualização é descarregada.</p>
+            <p className="muted small">A Steam não deixa outras apps iniciar atualizações diretamente. "Atualizar agora" põe o jogo em prioridade alta e reinicia a Steam, que começa logo a transferir.</p>
           )}
         </div>
       </div>

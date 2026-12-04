@@ -43,12 +43,43 @@ async function requestToken(params: Record<string, string>, displayName?: string
   };
 }
 
+export const GOOGLE_IN_WINDOW = 'O Google não deixa entrar em janelas de apps. Continua no navegador.';
+
+/** True for the address GOG ends on after a login, with the code in it. */
+export const isGogSuccessUrl = (t: string) => /^(https:\/\/)?embed\.gog\.com\/on_login_success\?\S*\bcode=[\w-]+/.test(t.trim());
+
+// The normal GOG.com login page (layout=galaxy is the compact one made for the Galaxy client window)
+export const GOG_BROWSER_LOGIN = LOGIN_URL.replace('&layout=galaxy', '');
+
+/** Accepts the address the browser ends on (…on_login_success?code=…) or just the code. */
+export function parseGogCode(text: string): string | undefined {
+  const t = text.trim();
+  try {
+    const code = new URL(t).searchParams.get('code');
+    if (code) return code;
+  } catch {
+    /* not a URL */
+  }
+  return t.match(/[?&]code=([\w-]+)/)?.[1] ?? t.match(/^[\w-]{20,}$/)?.[0];
+}
+
+export async function loginGogWithCode(text: string): Promise<Token> {
+  const code = parseGogCode(text);
+  if (!code) throw new Error('Não encontrei o código. Copia o endereço completo da página do GOG depois do login.');
+  const t = await requestToken({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+  await setToken('gog', t);
+  return t;
+}
+
 export async function loginGog(): Promise<Token> {
   const code = await openLoginWindow({
     url: LOGIN_URL,
-    partition: 'persist:gog-login',
+    // In-memory session: no cookies or passwords from the login page are kept on disk
+    partition: 'gog-login',
     title: 'Entrar no GOG',
     capture: (url) => {
+      // Google refuses logins inside app windows: hand over to the real browser instead
+      if (url.startsWith('https://accounts.google.com/')) throw new Error(GOOGLE_IN_WINDOW);
       if (!url.startsWith('https://embed.gog.com/on_login_success')) return undefined;
       return new URL(url).searchParams.get('code') ?? undefined;
     }

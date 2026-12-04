@@ -1,0 +1,352 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App } from '../../src/renderer/src/App';
+import { installMockApi } from './mockApi';
+
+let mock: ReturnType<typeof installMockApi>;
+
+async function renderApp() {
+  const r = render(<App />);
+  await screen.findAllByText('Enshrouded');
+  return r;
+}
+const rail = () => document.querySelector('.rail') as HTMLElement;
+const goto = (title: 'Início' | 'Biblioteca' | 'Atualizações') => fireEvent.click(within(rail()).getByTitle(title));
+const cards = () => [...document.querySelectorAll<HTMLElement>('.card')];
+const libTitles = () => [...document.querySelectorAll('.grid .tile-caption .title, .grid .list-row .title')].map((e) => e.textContent);
+const pill = (label: RegExp) =>
+  [...document.querySelectorAll<HTMLButtonElement>('.filter-row .dd-btn')].find((b) => label.test(b.textContent ?? ''))!;
+const pickOption = (label: string) => {
+  const item = [...document.querySelectorAll<HTMLButtonElement>('.dd-menu .dd-item')].find((b) => b.textContent?.startsWith(label));
+  if (!item) throw new Error(`option ${label} not found`);
+  fireEvent.click(item);
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  mock = installMockApi();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  Element.prototype.scrollBy = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Início', () => {
+  it('shows the highlight and store-style cards', async () => {
+    await renderApp();
+    expect(document.querySelector('.hero')).not.toBeNull();
+    expect(cards().length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Por instalar').length).toBeGreaterThan(0);
+  });
+
+  it('toggles a favourite from the star on a card', async () => {
+    await renderApp();
+    const card = cards().find((c) => c.textContent?.includes('Palworld'))!;
+    fireEvent.click(card.querySelector('.card-fav')!);
+    await waitFor(() => expect(mock.settings().favorites).toContain('steam:Palworld'));
+    expect(document.querySelector('.details')).toBeNull(); // the star must not open the details
+  });
+
+  it('"Instalar" on a card opens the install, not the details', async () => {
+    await renderApp();
+    const card = cards().find((c) => c.textContent?.includes('Alan Wake'))!;
+    fireEvent.click(within(card).getByText('Instalar'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'epic://install/Alan Wake' }));
+    expect(document.querySelector('.details')).toBeNull();
+  });
+
+  it('opens the details when a card is clicked', async () => {
+    await renderApp();
+    fireEvent.click(cards().find((c) => c.textContent?.includes('Palworld'))!);
+    await waitFor(() => expect(document.querySelector('.details')?.textContent).toContain('Palworld'));
+  });
+
+  it('lists recently played games in the sidebar', async () => {
+    await renderApp();
+    const recent = document.querySelector('.rail-recent')!;
+    expect(recent.textContent).toContain('Enshrouded');
+  });
+
+  it('clicking the logo expands and collapses the sidebar, and remembers it', async () => {
+    await renderApp();
+    const logo = document.querySelector('.rail-top') as HTMLElement;
+    expect(rail().classList.contains('open')).toBe(false);
+    fireEvent.click(logo);
+    expect(rail().classList.contains('open')).toBe(true);
+    expect(localStorage.getItem('gc.rail')).toBe('open');
+    fireEvent.click(logo);
+    expect(rail().classList.contains('open')).toBe(false);
+  });
+});
+
+describe('Biblioteca', () => {
+  it('filters by platform with the pill menu, with counts', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click(pill(/^Plataforma/));
+    const epic = [...document.querySelectorAll('.dd-menu .dd-item')].find((b) => b.textContent?.startsWith('Epic Games'))!;
+    expect(epic.textContent).toContain('2');
+    pickOption('Epic Games');
+    expect(libTitles().sort()).toEqual(['Alan Wake', 'Cyberpunk 2077']);
+    expect(pill(/^Plataforma/).textContent).toContain('(1)');
+  });
+
+  it('genre counts follow the other filters', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click(pill(/^Estado/));
+    pickOption('Instalados');
+    fireEvent.click(pill(/^Géneros/));
+    const rpg = [...document.querySelectorAll('.dd-menu .dd-item')].find((b) => b.textContent?.startsWith('RPG'))!;
+    expect(rpg.querySelector('.dd-count')?.textContent).toBe('2'); // Enshrouded + Cyberpunk, not the Witcher (not installed)
+    pickOption('RPG');
+    expect(libTitles().sort()).toEqual(['Cyberpunk 2077', 'Enshrouded']);
+  });
+
+  it('the filter panel opens, applies and clears', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click(document.querySelector('.dd-toggle')!);
+    const drawer = document.querySelector('.filter-drawer') as HTMLElement;
+    expect(drawer).not.toBeNull();
+    fireEvent.click(within(drawer).getByText('Estado'));
+    pickOption('Por instalar');
+    expect(libTitles().sort()).toEqual(['Alan Wake', 'The Witcher 3']);
+    fireEvent.click(within(drawer).getByText('Limpar'));
+    expect(libTitles()).toHaveLength(5);
+    fireEvent.click(within(drawer).getByText('Aplicar'));
+    expect(document.querySelector('.filter-drawer')).toBeNull();
+  });
+
+  it('sorts and switches view', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click(pill(/Nome \(A–Z\)/));
+    pickOption('Nome (Z–A)');
+    expect(libTitles()[0]).toBe('The Witcher 3');
+    fireEvent.click(screen.getByTitle('Lista'));
+    expect(document.querySelector('.grid.list')).not.toBeNull();
+  });
+
+  it('search finds games by name', async () => {
+    await renderApp();
+    fireEvent.change(screen.getByPlaceholderText('Pesquisar na tua biblioteca'), { target: { value: 'witch' } });
+    await waitFor(() => expect(libTitles()).toEqual(['The Witcher 3']));
+  });
+
+  it('hiding a game removes it from the library', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Palworld'))!);
+    fireEvent.click(await screen.findByText('Ocultar jogo'));
+    await waitFor(() => expect(mock.settings().hidden).toContain('steam:Palworld'));
+  });
+});
+
+describe('Jogar', () => {
+  it('launches and records the time it was played', async () => {
+    await renderApp();
+    fireEvent.click(cards().find((c) => c.textContent?.includes('Palworld'))!);
+    fireEvent.click(within(document.querySelector('.details') as HTMLElement).getByText('Jogar'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'steam://launch/Palworld' }));
+    await waitFor(() => expect(mock.settings().lastPlayed?.['steam:Palworld']).toBeTruthy());
+  });
+
+  it('uses the game exe when the launcher link fails (Cyberpunk)', async () => {
+    mock.api.run.mockImplementation(async (a?: { kind: string }) => (a?.kind === 'url' ? { ok: false, error: 'avariado' } : { ok: true }));
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Cyberpunk'))!);
+    fireEvent.click(within(document.querySelector('.details') as HTMLElement).getByText('Jogar'));
+    await waitFor(() =>
+      expect(mock.api.run).toHaveBeenLastCalledWith({ kind: 'exe', path: 'D:\\Epic Games\\Cyberpunk2077\\bin\\x64\\Cyberpunk2077.exe' })
+    );
+  });
+});
+
+describe('Atualizações', () => {
+  it('"Atualizar tudo agora" starts every pending Steam update', async () => {
+    await renderApp();
+    goto('Atualizações');
+    fireEvent.click(screen.getByText('Atualizar tudo agora'));
+    await waitFor(() => expect(mock.api.steamKeepUpdated).toHaveBeenCalledWith(undefined));
+  });
+
+  it('the update button of one Steam game starts only that game', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Enshrouded'))!);
+    fireEvent.click(within(document.querySelector('.details') as HTMLElement).getByText('Atualizar agora'));
+    await waitFor(() => expect(mock.api.steamKeepUpdated).toHaveBeenCalledWith(['1203220']));
+  });
+
+  it('does nothing when the confirmation is cancelled', async () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    await renderApp();
+    goto('Atualizações');
+    fireEvent.click(screen.getByText('Atualizar tudo agora'));
+    await act(async () => {});
+    expect(mock.api.steamKeepUpdated).not.toHaveBeenCalled();
+  });
+
+  it('other platforms open their own update action', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Cyberpunk'))!);
+    fireEvent.click(within(document.querySelector('.details') as HTMLElement).getByText('Atualizar'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'com.epicgames.launcher://apps/x?action=launch' }));
+  });
+});
+
+describe('Contas e Definições', () => {
+  it('connects an Epic account through the browser and a pasted code', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const epicRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Epic Games'))!;
+    fireEvent.click(within(epicRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('epic'));
+    const box = await screen.findByPlaceholderText('Cola aqui');
+    fireEvent.change(box, { target: { value: '{"authorizationCode":"0123456789abcdef0123456789abcdef"}' } });
+    fireEvent.click(screen.getByText('Concluir'));
+    await waitFor(() => expect(mock.api.submitLoginCode).toHaveBeenCalledWith('epic', '{"authorizationCode":"0123456789abcdef0123456789abcdef"}'));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
+  });
+
+  it('Xbox and GOG log in on the official page in an app window (the browser hides their code)', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const row = (n: string) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith(n))!;
+    expect(within(row('Xbox')).queryByText('Entrar no navegador')).toBeNull();
+    fireEvent.click(within(row('Xbox')).getByText('Entrar'));
+    await waitFor(() => expect(mock.api.connectAccount).toHaveBeenCalledWith('xbox'));
+    // GOG keeps the browser as a second choice
+    fireEvent.click(within(row('GOG')).getByText('ou no navegador'));
+    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('gog'));
+  });
+
+  it('platforms without login can be linked and unlinked by the user', async () => {
+    mock = installMockApi(undefined, {}, [
+      { platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } },
+      { platform: 'ubisoft', ok: true, notFound: true, games: [] },
+      { platform: 'ea', ok: true, games: [], unlinked: { installedCount: 1 } }
+    ]);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const row = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => name.test(a.textContent ?? ''))!;
+    expect(row(/^Battle\.net/).textContent).toContain('Não ligado · encontrei o launcher e 1 jogo instalado');
+    expect((within(row(/^Ubisoft/)).getByText('Ligar') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar'));
+    // Uses the account signed into the launcher, and only after the user confirms
+    expect(await within(row(/^Battle\.net/)).findByText('j***@gmail.com')).toBeTruthy();
+    expect(mock.settings().linkedPlatforms ?? []).toEqual([]);
+    fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar esta conta'));
+    await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual(['battlenet']));
+    await waitFor(() => expect(row(/^Battle\.net/).textContent).toContain('Ligado como j***@gmail.com'));
+    fireEvent.click(await within(row(/^Battle\.net/)).findByText('Desligar'));
+    await waitFor(() => expect(mock.settings().linkedPlatforms).toEqual([]));
+    expect(mock.api.forgetPlatform).toHaveBeenCalledWith('battlenet');
+    // Without a session in the launcher: open it, never link on its own
+    fireEvent.click(within(row(/^EA app/)).getByText('Ligar'));
+    fireEvent.click(await within(row(/^EA app/)).findByText('Abrir o launcher'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'origin2://' }));
+    expect(mock.settings().linkedPlatforms).toEqual([]);
+  });
+
+  it('Steam works like Epic: browser sign-in, then paste the key', async () => {
+    mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const steamRow = document.querySelector('.steam-account') as HTMLElement;
+    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    const box = await within(steamRow).findByPlaceholderText('Cola aqui a tua Web API key');
+    expect((box as HTMLInputElement).type).toBe('password');
+    fireEvent.change(box, { target: { value: 'KEY123' } });
+    fireEvent.click(within(steamRow).getByText('Concluir'));
+    await waitFor(() =>
+      expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: 'KEY123', steamId: '76561197960287930' }))
+    );
+  });
+
+  it('"Desligar" on the Steam row asks, then removes the key and the SteamID', async () => {
+    mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC');
+    const steamRow = document.querySelector('.steam-account') as HTMLElement;
+    expect(steamRow.textContent).toContain('Ligado como 76561197960287930');
+    expect(steamRow.querySelector('input')).toBeNull(); // the saved key is never shown
+    fireEvent.click(within(steamRow).getByText('Desligar'));
+    // Everything about Steam is forgotten (key, SteamID, cached data), then the settings are saved
+    await waitFor(() => expect(mock.api.forgetPlatform).toHaveBeenCalledWith('steam'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamId: '' })));
+  });
+
+  it('disconnecting Epic asks first and only then logs out', async () => {
+    mock = installMockApi();
+    mock.api.accounts.mockResolvedValue({ epic: { displayName: 'joao' } } as never);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(await screen.findByText('Desligar'));
+    expect(mock.api.disconnectAccount).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Desligar'));
+    await waitFor(() => expect(mock.api.disconnectAccount).toHaveBeenCalledWith('epic'));
+  });
+
+  it('turns on "minimize to tray" in the settings', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText(/Ficar na área de notificação/));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(true));
+  });
+
+  it('adds a manual game in the settings and saves', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    mock.api.pickExe.mockResolvedValue('C:\\Jogos\\x.exe' as never);
+    fireEvent.change(await screen.findByPlaceholderText('Nome'), { target: { value: 'Jogo X' } });
+    // The path can only come from the file dialog
+    const exe = screen.getByPlaceholderText('Escolhe o .exe do jogo') as HTMLInputElement;
+    expect(exe.readOnly).toBe(true);
+    fireEvent.click(screen.getByText('Escolher…'));
+    await waitFor(() => expect(exe.value).toBe('C:\\Jogos\\x.exe'));
+    fireEvent.click(screen.getByText('Adicionar'));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.settings().manualGames.map((g) => g.title)).toContain('Jogo X'));
+  });
+});
+
+describe('Menu ⋯ dos mosaicos', () => {
+  it('opens the game folder from the tile menu', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    const tile = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Cyberpunk'))!;
+    fireEvent.click(within(tile).getByTitle('Mais opções'));
+    const menu = document.body.querySelector(':scope > .menu') as HTMLElement;
+    const folder = [...menu.querySelectorAll('button')].find((b) => /pasta/i.test(b.textContent ?? ''));
+    expect(folder).toBeTruthy();
+    fireEvent.click(folder!);
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'folder', path: 'D:\\Epic Games\\Cyberpunk2077' }));
+  });
+});
+
+describe('Capa de um jogo manual', () => {
+  it('can be a photo picked on the PC', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText('Escolher foto…'));
+    await waitFor(() => expect(mock.api.pickImage).toHaveBeenCalled());
+    expect(await screen.findByDisplayValue('Foto escolhida do PC')).toBeTruthy();
+    expect(document.querySelector('.cover-preview')?.getAttribute('src')).toBe('ghimg://custom/abc.png');
+  });
+});
