@@ -3,12 +3,14 @@ name: Testes
 on:
   push:
     branches: ['**']
-  pull_request:
   schedule:
     # Every Monday at 07:00 (Lisbon winter time): catches changes in the
     # platforms' data formats or in dependencies even without new commits.
     - cron: '0 7 * * 1'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   testes:
@@ -16,11 +18,19 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object ids, which actions/checkout can't fetch by commit.
+      - name: Checkout
+        shell: bash
+        env:
+          BRANCH: ${{ github.ref_name }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" "https://x-access-token:$TOKEN@github.com/$REPO.git" .
+          git log -1 --format='%H %s'
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - run: npm ci
       - name: Verificação de tipos
         run: npm run typecheck
