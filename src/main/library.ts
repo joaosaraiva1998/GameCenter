@@ -12,6 +12,7 @@ import { scanUbisoft } from './scanners/ubisoft';
 import { scanBattlenet } from './scanners/battlenet';
 import { scanManual } from './scanners/manual';
 import { withOnlineLibrary } from './accounts';
+import { getSteamApiKey, setSteamApiKey } from './accounts/store';
 import { applyMeta, lookup, MetaCache, needsLookup } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
@@ -44,12 +45,22 @@ async function writeJson(name: string, data: unknown): Promise<void> {
   await fs.rename(tmp, file(name));
 }
 
-export const getSettings = () => readJson<Settings>('settings.json', DEFAULT_SETTINGS);
+/** Settings as stored, without secrets (older versions kept the Steam key here: move it out). */
+export async function getSettings(): Promise<Settings> {
+  const s = await readJson<Settings>('settings.json', DEFAULT_SETTINGS);
+  if (s.steamApiKey !== undefined) {
+    if (s.steamApiKey.trim()) await setSteamApiKey(s.steamApiKey.trim());
+    delete s.steamApiKey;
+    await writeJson('settings.json', s);
+  }
+  return { ...s, hasSteamApiKey: !!(await getSteamApiKey()) };
+}
 
 export async function saveSettings(s: Settings): Promise<Settings> {
-  const merged = { ...DEFAULT_SETTINGS, ...s };
-  await writeJson('settings.json', merged);
-  return merged;
+  const { steamApiKey, hasSteamApiKey: _ignored, ...rest } = { ...DEFAULT_SETTINGS, ...s };
+  if (steamApiKey !== undefined) await setSteamApiKey(steamApiKey.trim() || undefined);
+  await writeJson('settings.json', rest);
+  return { ...rest, hasSteamApiKey: !!(await getSteamApiKey()) };
 }
 
 export const getCachedLibrary = () =>
@@ -60,7 +71,8 @@ let scanning: Promise<LibrarySnapshot> | null = null;
 export function scanAll(): Promise<LibrarySnapshot> {
   scanning ??= (async () => {
     resetRegistryCache();
-    const settings = await getSettings();
+    // The scanners get the key in memory only
+    const settings = { ...(await getSettings()), steamApiKey: await getSteamApiKey() };
     const ids = (Object.keys(scanners) as PlatformId[]).filter((p) => !settings.disabledPlatforms.includes(p));
     const results = await Promise.all(
       ids.map(async (p): Promise<ScanResult> => {

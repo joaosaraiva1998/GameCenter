@@ -92,7 +92,14 @@ export interface ManualGame {
 }
 
 export interface Settings {
+  /**
+   * Only travels renderer → main when the user types a new key ('' removes it).
+   * It is kept encrypted in accounts.bin and never written to settings.json
+   * nor sent back to the window.
+   */
   steamApiKey?: string;
+  /** Set by main: a Steam Web API key is saved */
+  hasSteamApiKey?: boolean;
   /** SteamID64; auto-detected from loginusers.vdf when empty */
   steamId?: string;
   manualGames: ManualGame[];

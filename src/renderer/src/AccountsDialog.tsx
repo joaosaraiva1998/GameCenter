@@ -21,7 +21,9 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
   const [status, setStatus] = useState<AccountsStatus>({});
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
-  const [apiKey, setApiKey] = useState(settings.steamApiKey ?? '');
+  // Never holds the saved key: only what the user types now
+  const [apiKey, setApiKey] = useState('');
+  const [removeKey, setRemoveKey] = useState(false);
   const [steamId, setSteamId] = useState(settings.steamId ?? '');
   const [changed, setChanged] = useState(false);
 
@@ -59,8 +61,9 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
   };
 
   const close = () => {
-    const steamChanged = apiKey !== (settings.steamApiKey ?? '') || steamId !== (settings.steamId ?? '');
-    if (steamChanged) onChanged({ ...settings, steamApiKey: apiKey.trim(), steamId: steamId.trim() });
+    const keyChange = apiKey.trim() ? apiKey.trim() : removeKey ? '' : undefined;
+    const steamChanged = keyChange !== undefined || steamId !== (settings.steamId ?? '');
+    if (steamChanged) onChanged({ ...settings, steamApiKey: keyChange, steamId: steamId.trim() });
     else if (changed) onChanged();
     onClose();
   };
@@ -103,7 +106,7 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
           <div className="grow">
             <div className="account-name">Steam</div>
             <div className="muted small">
-              {settings.steamApiKey && (steamId || settings.steamId || status.steamDetectedId)
+              {settings.hasSteamApiKey && !removeKey && (steamId || settings.steamId || status.steamDetectedId)
                 ? 'Ligado: mostro a biblioteca completa'
                 : 'Precisa de uma Web API key para mostrar os jogos por instalar'}
             </div>
@@ -122,7 +125,22 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
                 <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
                   criar chave grátis
                 </a>
-                <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+                <div className="row">
+                  <input
+                    className="grow"
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={apiKey}
+                    placeholder={settings.hasSteamApiKey && !removeKey ? 'Guardada e encriptada neste PC' : 'Cola aqui a tua key'}
+                    onChange={(e) => setApiKey(e.target.value)}
+                  />
+                  {settings.hasSteamApiKey && !removeKey && (
+                    <button className="ghost" onClick={() => setRemoveKey(true)}>
+                      Apagar key
+                    </button>
+                  )}
+                </div>
               </label>
               <div className="muted small">
                 {status.steamDetectedId && 'O SteamID já foi detetado no teu PC, só precisas da API key. '}

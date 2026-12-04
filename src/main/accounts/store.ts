@@ -13,11 +13,14 @@ export interface Token {
 }
 
 export type AccountId = 'epic' | 'gog';
-type Store = Partial<Record<AccountId, Token>>;
+/** Everything secret lives here, never in settings.json: OAuth tokens and the Steam Web API key. */
+type Store = Partial<Record<AccountId, Token>> & { steamApiKey?: string };
+let memoryOnly: Store | undefined;
 
 const file = () => path.join(app.getPath('userData'), 'accounts.bin');
 
 async function load(): Promise<Store> {
+  if (memoryOnly) return memoryOnly;
   let buf: Buffer;
   try {
     buf = await fs.readFile(file());
@@ -25,8 +28,7 @@ async function load(): Promise<Store> {
     return {}; // no accounts yet
   }
   try {
-    const json = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8');
-    return JSON.parse(json);
+    return JSON.parse(safeStorage.decryptString(buf));
   } catch (e) {
     console.error('[accounts] não consegui desencriptar accounts.bin; volta a ligar as contas', e);
     return {};
@@ -34,8 +36,12 @@ async function load(): Promise<Store> {
 }
 
 async function save(s: Store): Promise<void> {
-  const json = JSON.stringify(s);
-  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : Buffer.from(json, 'utf8');
+  if (!safeStorage.isEncryptionAvailable()) {
+    // Never write secrets in plain text: keep them for this session only.
+    memoryOnly = s;
+    return;
+  }
+  const data = safeStorage.encryptString(JSON.stringify(s));
   await fs.mkdir(path.dirname(file()), { recursive: true });
   await fs.writeFile(file(), data);
 }
@@ -48,5 +54,16 @@ export async function setToken(id: AccountId, t: Token | undefined): Promise<voi
   const s = await load();
   if (t) s[id] = t;
   else delete s[id];
+  await save(s);
+}
+
+export async function getSteamApiKey(): Promise<string | undefined> {
+  return (await load()).steamApiKey;
+}
+
+export async function setSteamApiKey(key: string | undefined): Promise<void> {
+  const s = await load();
+  if (key) s.steamApiKey = key;
+  else delete s.steamApiKey;
   await save(s);
 }
