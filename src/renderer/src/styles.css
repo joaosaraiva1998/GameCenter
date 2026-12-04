@@ -47,7 +47,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .rail-top svg { flex: none; filter: drop-shadow(0 0 10px var(--accent-glow)); transition: transform .15s; }
 .rail-top:hover svg { transform: scale(1.06); }
 .wordmark { display: flex; flex-direction: column; line-height: .95; font-weight: 700; font-size: 17px; white-space: nowrap; padding-left: 8px; }
-.wordmark { color: #0b0c0e; -webkit-text-stroke: .8px #4dff85; text-shadow: 0 2px 0 #000; }
+.wordmark { color: #0b0c0e; -webkit-text-stroke: 1.4px #4dff85; paint-order: stroke fill; text-shadow: 0 2px 0 #000; }
 .wordmark b { font-size: 24px; font-weight: 800; color: #0b0c0e; }
 .wordmark .indent { padding-left: 14px; }
 .wordmark i { font-style: normal; opacity: 0; transition: opacity .15s; }
@@ -179,7 +179,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .tile-actions .icon-btn { width: 30px; height: 30px; }
 .tile-caption { padding: 8px 2px 0; }
 .tile-caption .title, .list-row .title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile.compact .tile-actions .icon-btn { width: 26px; height: 26px; }
+.tile.compact .tile-actions { gap: 4px; }
+.tile.compact .tile-actions .icon-btn, .tile.compact .tile-actions .btn-play { flex: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
+.tile.compact .tile-actions .icon-btn svg { width: 15px; height: 15px; }
+.tile.compact .tile-actions .btn-play { margin-right: auto; }
 
 .menu {
   position: absolute; right: 8px; bottom: 54px; background: #24272e; border: 1px solid var(--border); border-radius: 8px;
