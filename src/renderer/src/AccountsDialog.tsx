@@ -177,18 +177,6 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                 ? 'Ligado: mostro a biblioteca completa'
                 : 'Precisa de uma Web API key para mostrar os jogos por instalar'}
             </div>
-            {settings.hasSteamApiKey && !removeKey && (
-              <button
-                className="ghost steam-logout"
-                onClick={() => {
-                  setRemoveKey(true);
-                  setApiKey('');
-                  setSteamId('');
-                }}
-              >
-                Desligar Steam
-              </button>
-            )}
             <div className="steam-fields">
               <label className="field">
                 SteamID
@@ -227,6 +215,18 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               </div>
             </div>
           </div>
+          {settings.hasSteamApiKey && !removeKey && (
+            <button
+              className="ghost"
+              onClick={() => {
+                setRemoveKey(true);
+                setApiKey('');
+                setSteamId('');
+              }}
+            >
+              Desligar
+            </button>
+          )}
         </div>
 
         {accountRow('epic', 'Epic Games')}

@@ -222,11 +222,13 @@ describe('Contas e Definições', () => {
     expect(row(/^Battle\.net/).textContent).toContain('Ainda não procurei');
   });
 
-  it('"Desligar Steam" removes the key and the SteamID', async () => {
+  it('"Desligar" on the Steam row removes the key and the SteamID', async () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    fireEvent.click(await screen.findByText('Desligar Steam'));
+    await screen.findByText('Ligadas pelo PC (só jogos instalados)');
+    const steamRow = document.querySelector('.steam-account') as HTMLElement;
+    fireEvent.click(within(steamRow).getByText('Desligar'));
     fireEvent.click(screen.getByText('Concluído'));
     await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: '', steamId: '' })));
   });
