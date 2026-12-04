@@ -30,10 +30,18 @@ const STUBS = {
   'dialog:pickExe': () => null,
   'accounts:connect': (_e, id) => (record({ kind: 'connect', id }), { ok: false, error: 'stub' }),
   'accounts:disconnect': (_e, id) => (record({ kind: 'disconnect', id }), {}),
-  'accounts:steam': () => (record({ kind: 'steamLogin' }), { ok: false, error: 'stub' })
+  'accounts:steam': () => (record({ kind: 'steamLogin' }), { ok: false, error: 'stub' }),
+  'accounts:openBrowserLogin': (_e, id) => (record({ kind: 'openBrowserLogin', id }), { ok: true }),
+  // Never record the pasted text itself: login codes are secrets.
+  'accounts:submitCode': (_e, id, text) => (record({ kind: 'submitCode', id, length: String(text ?? '').length }), { ok: false, error: 'stub' })
 };
+// Only these channels keep the app's real handler (they read/write the temp data folder or scan).
+// Any other channel, including ones added later, gets a recorder, so a new feature can never
+// reach the outside world from this test until it is reviewed and added here.
+const REAL = new Set(['library:get', 'library:rescan', 'settings:get', 'settings:save', 'accounts:status']);
 const realHandle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (channel, fn) => realHandle(channel, STUBS[channel] ?? fn);
+ipcMain.handle = (channel, fn) =>
+  realHandle(channel, STUBS[channel] ?? (REAL.has(channel) ? fn : (_e, ...args) => (record({ kind: 'unreviewed', channel, args: args.length }), { ok: false, error: 'stub' })));
 shell.openExternal = async (url) => void record({ kind: 'openExternal', url });
 shell.openPath = async (p) => (record({ kind: 'openPath', path: p }), '');
 

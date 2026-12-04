@@ -63,6 +63,11 @@ const hiddenSet = new Set(settings.hidden ?? []);
 const visible = lib.filter((g) => !hiddenSet.has(g.id));
 ok('library loaded', visible.length > 0, `${visible.length} visible games, ${lib.length} total`);
 
+let a;
+const ONLY = (process.env.GH_TEST_ONLY ?? '').split(',').filter(Boolean);
+const want = (s) => !ONLY.length || ONLY.includes(s);
+if (ONLY.length) console.log('only:', ONLY.join(', '));
+if (want('base')) {
 // ---------- 1. shell / navigation ----------
 await nav('Início');
 ok('Início: hero shown', await ev(`!!document.querySelector('.hero')`));
@@ -211,7 +216,7 @@ ok('hide: restored', (await totalShown()) === visible.length);
 await actions();
 await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
 await ev(`__t.click(__t.byText('.details-actions button', 'Jogar'))`); await sleep(500);
-let a = await actions();
+a = await actions();
 ok('Jogar sends the launch action', a.length === 1 && JSON.stringify(a[0]) === JSON.stringify(installedGame.launch), JSON.stringify(a[0]));
 ok('Jogar toast', (await ev(`__t.toast()`))?.startsWith('A iniciar'), await ev(`__t.toast()`));
 if (installedGame.installPath) {
@@ -311,16 +316,82 @@ if (await ev(`!!__t.byText('.library-head button', 'Atualizar tudo')`)) {
   ok('Atualizações: Atualizar tudo agora calls steam:keepUpdated', a.some((x) => x.kind === 'steamKeepUpdated'), await ev(`__t.toast()`));
 }
 
+} // end base
+if (want('contas')) {
 // ---------- 7. dialogs ----------
 await ev(`__t.click(__t.byText('.rail > button', 'Definições'))`); await sleep(400);
 ok('Definições opens', await ev(`!!__t.q('.overlay')`));
 await ev(`(() => { const b = __t.qa('.overlay button').find((b) => /Cancelar|Fechar|✕/.test(b.textContent)); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(300);
 ok('Definições closes', await ev(`!__t.q('.overlay')`));
-await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(400);
-ok('Contas opens', await ev(`!!__t.q('.overlay')`), await ev(`__t.q('.overlay')?.innerText.slice(0, 120).replace(/\\n/g, ' / ') ?? ''`));
-await ev(`(() => { const b = __t.qa('.overlay button').find((b) => /Cancelar|Fechar|✕/.test(b.textContent)); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(300);
-ok('Contas closes', await ev(`!__t.q('.overlay')`));
+// Definições: tray option (saved in the temp copy, then put back)
+await ev(`__t.click(__t.byText('.rail > button', 'Definições'))`); await sleep(400);
+const trayBox = `__t.qa('.overlay label').find((l) => l.textContent.includes('área de notificação'))?.querySelector('input[type=checkbox]')`;
+ok('Definições: tray checkbox exists', await ev(`!!${trayBox}`));
+if (await ev(`!!${trayBox}`)) {
+  const tray0 = await ev(`${trayBox}.checked`);
+  await ev(`${trayBox}.click(); true`); await sleep(150);
+  await ev(`__t.click(__t.byText('.overlay button', 'Guardar'))`); await sleep(800);
+  let st = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+  ok('Definições: tray option saved', !!st.minimizeToTray === !tray0, `minimizeToTray=${!!st.minimizeToTray}`);
+  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
+  await ev(`__t.click(__t.byText('.rail > button', 'Definições'))`); await sleep(400);
+  await ev(`${trayBox}.click(); true`); await sleep(150);
+  await ev(`__t.click(__t.byText('.overlay button', 'Guardar'))`); await sleep(800);
+  st = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
+  ok('Definições: tray option put back', !!st.minimizeToTray === tray0);
+  await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
+}
 
+// Contas
+await actions();
+await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(500);
+ok('Contas opens', await ev(`!!__t.q('.overlay')`));
+const rowText = (name) => ev(`__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === ${JSON.stringify(name)})?.innerText.replace(/\\n/g, ' / ') ?? null`);
+for (const name of ['Steam', 'Epic Games', 'GOG', 'Xbox / Microsoft Store', 'EA app', 'Ubisoft Connect', 'Battle.net', 'Outros launchers (ex.: Hytale)']) {
+  const t = await rowText(name);
+  ok(`Contas: row "${name}"`, !!t, t ?? 'missing');
+}
+for (const [name, p] of [['EA app', 'ea'], ['Battle.net', 'battlenet']]) {
+  const n = lib.filter((g) => g.platform === p && g.installed).length;
+  const t = (await rowText(name)) ?? '';
+  ok(`Contas: ${name} status shows ${n} installed`, n === 0 || t.includes(`${n} jogo`), t);
+}
+// keys never on screen: the Steam key field is a password box and shows no value
+ok('Contas: Steam key field is hidden and empty', await ev(`(() => { const i = __t.qa('.overlay input').find((x) => x.closest('label')?.textContent.includes('Web API key')); return !!i && i.type === 'password' && i.value === ''; })()`));
+ok('Contas: page text has no key-like strings', await ev(`!/[A-F0-9]{32}/.test(__t.q('.overlay').innerText)`));
+// browser login (recorded: no browser opens, no code is exchanged)
+const epicBtn = `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === 'Epic Games')?.querySelector('button.primary')`;
+if (await ev(`(${epicBtn})?.textContent.includes('Entrar no navegador') ?? false`)) {
+  await ev(`(${epicBtn}).click(); true`); await sleep(400);
+  a = await actions();
+  ok('Contas: Epic "Entrar no navegador" asks for the browser login', a.length === 1 && a[0].kind === 'openBrowserLogin' && a[0].id === 'epic', JSON.stringify(a));
+  const paste = `__t.q('.overlay .paste-code input')`;
+  ok('Contas: paste box appears and is a password field', await ev(`(${paste})?.type === 'password'`));
+  await ev(`__t.type(${paste}, 'not-a-real-code-123'); true`); await sleep(150);
+  await ev(`__t.click(__t.byText('.overlay .paste-code button', 'Concluir'))`); await sleep(500);
+  a = await actions();
+  ok('Contas: pasted code is sent once (recorder keeps only its length)', a.length === 1 && a[0].kind === 'submitCode' && a[0].id === 'epic' && a[0].length === 19, JSON.stringify(a));
+  ok('Contas: paste box cleared after submit', await ev(`(${paste})?.value === ''`));
+  ok('Contas: stub error shown, not connected', !!(await ev(`__t.q('.overlay .error')?.textContent ?? ''`)));
+} else ok('Contas: Epic "Entrar no navegador" button', false, 'not found (account already connected in the copy?)');
+await ev(`(() => { const b = __t.byText('.overlay .dialog-actions button', 'Concluído'); if (b) b.click(); else __t.q('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`); await sleep(400);
+ok('Contas closes', await ev(`!__t.q('.overlay')`));
+await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
+
+// EA / Battle.net games found on the PC launch through their own launcher (recorded)
+for (const [p, prefix] of [['ea', 'origin2://'], ['battlenet', 'battlenet://']]) {
+  const g = lib.find((x) => x.platform === p && x.installed);
+  if (!g) { ok(`${p}: installed game`, true, 'none installed on this PC, skipped'); continue; }
+  await ev(`__t.type(__t.q('.search input'), ${JSON.stringify(g.title)})`); await sleep(400);
+  await ev(`__t.click(__t.byText('.library > .grid > *', ${JSON.stringify(g.title)}))`); await sleep(300);
+  await ev(`__t.click(__t.byText('.details-actions button', 'Jogar'))`); await sleep(400);
+  a = await actions();
+  ok(`${p}: Jogar on "${g.title}" uses ${prefix}`, a.length === 1 && String(a[0].url ?? '').startsWith(prefix), JSON.stringify(a[0] ?? null));
+  await ev(`__t.key('Escape')`); await sleep(200);
+  await ev(`__t.type(__t.q('.search input'), '')`); await sleep(300);
+}
+
+} // end contas
 // ---------- 8. rescan ----------
 const before = await ev(`window.gameCenter.getLibrary().then((l) => l.scannedAt)`);
 await ev(`__t.click(__t.byText('.rail > button', 'Atualizar'))`); await sleep(300);
