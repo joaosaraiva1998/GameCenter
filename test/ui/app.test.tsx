@@ -216,17 +216,17 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
   });
 
-  it('connects Xbox through the Microsoft page and a pasted address', async () => {
+  it('Xbox and GOG log in on the official page in an app window (the browser hides their code)', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC');
-    const xboxRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Xbox'))!;
-    fireEvent.click(within(xboxRow).getByText('Entrar no navegador'));
-    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('xbox'));
-    const box = await screen.findByPlaceholderText('Cola aqui');
-    fireEvent.change(box, { target: { value: 'https://login.live.com/oauth20_desktop.srf?code=M.C1' } });
-    fireEvent.click(screen.getByText('Concluir'));
-    await waitFor(() => expect(mock.api.submitLoginCode).toHaveBeenCalledWith('xbox', 'https://login.live.com/oauth20_desktop.srf?code=M.C1'));
+    const row = (n: string) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith(n))!;
+    expect(within(row('Xbox')).queryByText('Entrar no navegador')).toBeNull();
+    fireEvent.click(within(row('Xbox')).getByText('Entrar'));
+    await waitFor(() => expect(mock.api.connectAccount).toHaveBeenCalledWith('xbox'));
+    // GOG keeps the browser as a second choice
+    fireEvent.click(within(row('GOG')).getByText('ou no navegador'));
+    await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('gog'));
   });
 
   it('platforms without login can be linked and unlinked by the user', async () => {

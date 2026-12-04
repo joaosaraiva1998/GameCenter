@@ -12,6 +12,13 @@ interface Props {
 
 type Busy = null | OnlineAccountId | 'steam';
 
+/**
+ * GOG and Microsoft end the login on a blank page with the code only in the address, and
+ * Microsoft erases it after 3 s, so the browser can't hand it over: they open the official
+ * page in a window of the app instead (in-memory, nothing kept), which catches the code itself.
+ */
+const WINDOW_LOGIN: OnlineAccountId[] = ['gog', 'xbox'];
+
 const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'ea', name: 'EA app' },
   { id: 'ubisoft', name: 'Ubisoft Connect' },
@@ -189,7 +196,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         <div className="grow">
           <div className="account-name">{name}</div>
           <div className="muted small">
-            {acc ? `Ligado como ${acc.displayName}` : 'Não ligado: só mostro os jogos instalados'}
+            {acc
+              ? `Ligado como ${acc.displayName}`
+              : WINDOW_LOGIN.includes(id)
+                ? 'Não ligado. O login abre a página oficial numa janela; escreves tu os teus dados.'
+                : 'Não ligado: só mostro os jogos instalados'}
           </div>
           {!acc && pasting === id && (
             <div className="paste-code">
@@ -210,26 +221,36 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                   {busy === id ? 'A ligar…' : 'Concluir'}
                 </button>
               </div>
-              <button className="link small" onClick={() => openBrowser(id)}>Abrir outra vez no navegador</button>
-              {loginUrl && (
-                <>
-                  {' · '}
+              <div className="links">
+                <button className="link small" onClick={() => openBrowser(id)}>Abrir outra vez no navegador</button>
+                {loginUrl && (
                   <button className="link small" onClick={copyLink}>{copied ? 'Link copiado' : 'Não abriu? Copiar link'}</button>
-                </>
-              )}
-              {' · '}
-              <button className="link small" onClick={() => { setPasting(null); connect(id); }}>Entrar numa janela da app</button>
+                )}
+                <button className="link small" onClick={() => { setPasting(null); connect(id); }}>Entrar numa janela da app</button>
+              </div>
             </div>
           )}
         </div>
         {acc ? (
           <button className="ghost" onClick={() => disconnect(id)}>Desligar</button>
         ) : (
-          pasting !== id && (
+          pasting !== id &&
+          (WINDOW_LOGIN.includes(id) ? (
+            <div className="account-actions">
+              <button className="primary" onClick={() => connect(id)} disabled={busy !== null}>
+                {busy === id ? 'Continua na janela de login…' : 'Entrar'}
+              </button>
+              {id === 'gog' && (
+                <button className="link small" onClick={() => openBrowser(id)} disabled={busy !== null}>
+                  ou no navegador
+                </button>
+              )}
+            </div>
+          ) : (
             <button className="primary" onClick={() => openBrowser(id)} disabled={busy !== null}>
               {busy === id ? 'A aguardar login…' : 'Entrar no navegador'}
             </button>
-          )
+          ))
         )}
       </div>
     );
