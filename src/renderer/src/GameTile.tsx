@@ -176,6 +176,9 @@ export function GameTile(props: TileProps) {
           </button>
         </div>
         <div className="card-info">
+          <button className="card-more" title="Mais opções" onClick={toggleMenu} onDoubleClick={(e) => e.stopPropagation()}>
+            <MoreIcon width={16} height={16} />
+          </button>
           <div className="card-title">{game.title}</div>
           <div className="card-sub">{(game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform]}</div>
           {game.installed ? (
