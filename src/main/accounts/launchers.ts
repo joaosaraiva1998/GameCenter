@@ -83,9 +83,12 @@ export async function launcherAccount(id: PlatformId, lib: LibrarySnapshot): Pro
       return { signedIn: !!name, name, open: LAUNCHER_ACTIONS.battlenet };
     }
     case 'ubisoft': {
-      const text = await readText(path.join(LOCAL(), 'Ubisoft Game Launcher', 'settings.yaml'));
+      const dir = path.join(LOCAL(), 'Ubisoft Game Launcher');
+      const text = await readText(path.join(dir, 'settings.yaml'));
       const name = text ? ubisoftUserName(text) : undefined;
-      return { signedIn: !!name, name, open: LAUNCHER_ACTIONS.ubisoft };
+      // Newer versions keep the session only in their encrypted files (never read, only checked)
+      const session = name ? true : (await exists(path.join(dir, 'user.vdat'))) || (await exists(path.join(dir, 'ConnectSecureStorage.dat')));
+      return { signedIn: session, name: name ?? (session ? 'conta Ubisoft' : undefined), open: LAUNCHER_ACTIONS.ubisoft };
     }
     case 'ea': {
       const files = await fs.readdir(path.join(LOCAL(), 'Electronic Arts', 'EA Desktop')).catch(() => [] as string[]);

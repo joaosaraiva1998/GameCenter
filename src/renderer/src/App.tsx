@@ -69,12 +69,18 @@ export function App() {
   const [railOpen, setRailOpen] = useState(() => localStorage.getItem('gc.rail') === 'open');
   useEffect(() => localStorage.setItem('gc.rail', railOpen ? 'open' : 'closed'), [railOpen]);
 
+  // Several rescans can overlap (e.g. linking platforms one after another): keep the spinner
+  // until the last one ends, and never show an older result over a newer one
+  const scans = useRef({ started: 0, pending: 0 });
   const rescan = useCallback(async () => {
+    const n = ++scans.current.started;
+    scans.current.pending++;
     setScanning(true);
     try {
-      setLib(await window.gameCenter.rescan());
+      const snap = await window.gameCenter.rescan();
+      if (n === scans.current.started) setLib(snap);
     } finally {
-      setScanning(false);
+      if (--scans.current.pending === 0) setScanning(false);
     }
   }, []);
 
