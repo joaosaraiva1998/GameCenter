@@ -151,7 +151,8 @@ function createWindow(): BrowserWindow {
   });
   // The window only ever shows the app itself: links that would replace it open in the browser.
   win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith(process.env['ELECTRON_RENDERER_URL'] ?? 'file:')) return;
+    const home = process.env['ELECTRON_RENDERER_URL'] ?? pathToFileURL(path.join(__dirname, '../renderer/index.html')).href;
+    if (url.split('#')[0] === home.split('#')[0] || (process.env['ELECTRON_RENDERER_URL'] && url.startsWith(home))) return;
     e.preventDefault();
     if (url.startsWith('https:')) void shell.openExternal(url);
   });
