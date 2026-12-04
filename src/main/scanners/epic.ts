@@ -131,6 +131,35 @@ export function epicGameFromCatalog(it: CatalogItem): Game | null {
   };
 }
 
+/** Replaces a pre-launcher fallback (or none) with the game's real exe when one is found. */
+async function resolveGameExe(g: Game): Promise<void> {
+  const fb = g.launchFallback;
+  if (!g.installPath || (fb?.kind === 'exe' && !/launcher/i.test(path.basename(fb.path)))) return;
+  const folders = await Promise.all(
+    GAME_EXE_DIRS.map(async (d) => ({ dir: path.join(g.installPath!, d), files: await listDir(path.join(g.installPath!, d)) }))
+  );
+  const exe = pickGameExe(g.title, folders);
+  if (exe) g.launchFallback = { kind: 'exe', path: exe, cwd: path.dirname(exe) };
+}
+
+export interface LauncherInstalled {
+  AppName: string;
+  InstallLocation: string;
+}
+
+/**
+ * LauncherInstalled.dat lists the installs even when the per-game manifests
+ * are missing (e.g. after a launcher repair wipes the Manifests folder).
+ */
+export function parseLauncherInstalled(json: string): LauncherInstalled[] {
+  try {
+    const list = (JSON.parse(json) as { InstallationList?: Partial<LauncherInstalled>[] }).InstallationList ?? [];
+    return list.filter((e): e is LauncherInstalled => !!e.AppName && !!e.InstallLocation && !e.AppName.startsWith('UE_'));
+  } catch {
+    return [];
+  }
+}
+
 export async function scanEpic(): Promise<ScanResult> {
   const programData = env('ProgramData', 'C:\\ProgramData');
   const manifestsDir = path.join(programData, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
@@ -157,16 +186,19 @@ export async function scanEpic(): Promise<ScanResult> {
     // A downloaded-but-not-applied update leaves its manifest in .egstore\Pending
     const pending = (JSON.parse(text!) as EpicManifest).PendingManifestPath;
     if (g.update && (await exists(pending))) g.update.status = 'available';
-    const fb = g.launchFallback;
-    if (fb?.kind === 'exe' && g.installPath && /launcher/i.test(path.basename(fb.path))) {
-      const folders = await Promise.all(
-        GAME_EXE_DIRS.map(async (d) => ({ dir: path.join(g.installPath!, d), files: await listDir(path.join(g.installPath!, d)) }))
-      );
-      const exe = pickGameExe(g.title, folders);
-      if (exe) g.launchFallback = { kind: 'exe', path: exe, cwd: path.dirname(exe) };
-    }
+    await resolveGameExe(g);
     const cached = games.get(g.platformGameId);
     games.set(g.platformGameId, { ...g, coverUrl: cached?.coverUrl ?? g.coverUrl });
+  }
+
+  // Installs without a manifest: trust LauncherInstalled.dat if the folder still exists.
+  const installedDat = await readText(path.join(programData, 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'));
+  for (const e of parseLauncherInstalled(installedDat ?? '')) {
+    const g = games.get(e.AppName);
+    if (!g || g.installed || !(await exists(e.InstallLocation))) continue;
+    const fixed: Game = { ...g, installed: true, installPath: e.InstallLocation, update: { status: 'unknown' }, updateAction: g.launch };
+    await resolveGameExe(fixed);
+    games.set(e.AppName, fixed);
   }
 
   const notes = catText

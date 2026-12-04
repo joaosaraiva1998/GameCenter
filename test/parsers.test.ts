@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseVdf, child, str } from '../src/main/util/vdf';
 import { parseRegOutput, directChildren } from '../src/main/util/registry';
 import { libraryPaths, parseAppManifest, mostRecentSteamId, parseLastPlayed, prepareAutoUpdate } from '../src/main/scanners/steam';
-import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe } from '../src/main/scanners/epic';
+import { parseEpicManifest, parseCatCache, epicGameFromCatalog, pickGameExe, parseLauncherInstalled } from '../src/main/scanners/epic';
 import { gogFromGalaxyRows, gogFromRegistry } from '../src/main/scanners/gog';
 import { ubisoftGames } from '../src/main/scanners/ubisoft';
 import { contentIds, isEaGame } from '../src/main/scanners/ea';
@@ -151,6 +151,16 @@ describe('epic', () => {
     expect(exe?.replace(/\\/g, '/')).toBe('D:/G/bin/x64/Cyberpunk2077.exe');
     expect(pickGameExe('Alan Wake 2', [{ dir: 'D:/A', files: ['AlanWake2.exe'] }])?.replace(/\\/g, '/')).toBe('D:/A/AlanWake2.exe');
     expect(pickGameExe('X', [{ dir: 'D:/X', files: ['Launcher.exe'] }])).toBeUndefined();
+  });
+  it('reads installs from LauncherInstalled.dat', () => {
+    const dat = JSON.stringify({
+      InstallationList: [
+        { InstallLocation: 'D:\\Epic Games\\Cyberpunk2077', AppName: 'Ginger', AppVersion: '1' },
+        { InstallLocation: 'C:\\UE', AppName: 'UE_5.3' }
+      ]
+    });
+    expect(parseLauncherInstalled(dat)).toEqual([{ InstallLocation: 'D:\\Epic Games\\Cyberpunk2077', AppName: 'Ginger', AppVersion: '1' }]);
+    expect(parseLauncherInstalled('not json')).toEqual([]);
   });
   it('skips bonus content listed as a game', () => {
     const base = { id: 'x', namespace: 'n', categories: [{ path: 'games' }], releaseInfo: [{ appId: 'A' }] };
