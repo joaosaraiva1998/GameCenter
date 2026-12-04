@@ -1,8 +1,11 @@
 # Testes do Game Hub
 
-Os testes automáticos correm com `npm test` e no GitHub Actions (workflow **Testes**)
-em cada push, em cada PR e todas as segundas-feiras às 07:00. Cada funcionalidade
-nova deve trazer o seu teste em `test/` (lógica) ou `test/ui/` (interface).
+Os testes automáticos correm com `npm test` e no GitHub Actions (workflow **Testes**).
+Regra: um teste que já passou não se repete, a não ser que essa parte mude.
+No GitHub, cada push só corre os testes ligados aos ficheiros alterados
+(`vitest --changed`); um "Run workflow" manual corre tudo. No PC, o `npm run test:pc`
+só se corre quando a interface muda, e só para o que mudou. Cada funcionalidade
+nova traz o seu teste em `test/` (lógica), `test/ui/` (interface) ou `test/pc/`.
 
 ## O que já está testado automaticamente
 

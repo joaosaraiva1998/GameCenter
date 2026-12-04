@@ -3,10 +3,6 @@ name: Testes
 on:
   push:
     branches: ['**']
-  schedule:
-    # Every Monday at 07:00 (Lisbon winter time): catches changes in the
-    # platforms' data formats or in dependencies even without new commits.
-    - cron: '0 7 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -26,7 +22,7 @@ jobs:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          git clone --depth 1 --branch "$BRANCH" "https://x-access-token:$TOKEN@github.com/$REPO.git" .
+          git clone --depth 50 --branch "$BRANCH" "https://x-access-token:$TOKEN@github.com/$REPO.git" .
           git log -1 --format='%H %s'
       - uses: actions/setup-node@v4
         with:
@@ -34,7 +30,18 @@ jobs:
       - run: npm ci
       - name: Verificação de tipos
         run: npm run typecheck
-      - name: Testes (parsers, filtros, contas, Steam, interface)
-        run: npm test
+      # Tests that already passed are not repeated: only the tests affected by
+      # the files changed in this push run (all of them on a manual run).
+      - name: Testes das partes alteradas
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "$(printf '0%.0s' {1..64})" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            echo "Alterações desde $BEFORE:"; git diff --name-only "$BEFORE" HEAD
+            npx vitest run --changed "$BEFORE" --passWithNoTests
+          else
+            npx vitest run
+          fi
       - name: Build
         run: npm run build
