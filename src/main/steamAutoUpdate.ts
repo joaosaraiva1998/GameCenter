@@ -21,11 +21,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * only reads the manifests at start-up and rewrites them on exit, so it has
  * to be closed while we edit and is started again afterwards.
  */
-export async function keepSteamGamesUpdated(): Promise<{ ok: boolean; changed: number; error?: string }> {
+/** Starts the pending Steam updates now: all of them, or only those of `appIds`. */
+export async function keepSteamGamesUpdated(appIds?: string[]): Promise<{ ok: boolean; changed: number; error?: string }> {
   const root = await findSteamRoot();
   if (!root) return { ok: false, changed: 0, error: 'Não encontrei a Steam neste PC.' };
 
-  const files = await steamManifestFiles(root);
+  const files = (await steamManifestFiles(root)).filter(
+    (f) => !appIds || appIds.includes(path.basename(f).match(/appmanifest_(\d+)\.acf/i)?.[1] ?? '')
+  );
   const todo: { file: string }[] = [];
   for (const file of files) {
     const text = await fs.readFile(file, 'utf8').catch(() => '');

@@ -137,9 +137,7 @@ export function GameTile(props: TileProps) {
     .join(' · ');
 
   if (view === 'card') {
-    const detail = game.installed
-      ? [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || 'Instalado'
-      : 'Por instalar';
+    const detail = [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || 'Instalado';
     return (
       <div
         className={`card ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
@@ -154,7 +152,15 @@ export function GameTile(props: TileProps) {
       >
         <div className="card-art">
           <Cover game={game} />
-          {favorite && <span className="tile-fav" title="Favorito"><StarIcon filled width={15} height={15} /></span>}
+          <button
+            className={`card-fav ${favorite ? 'on' : ''}`}
+            title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+            aria-pressed={favorite}
+            onClick={stop(onToggleFavorite)}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <StarIcon filled={favorite} width={16} height={16} />
+          </button>
           <div className="card-badges">
             <span className={`card-badge ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
             {pending && <span className="card-badge upd"><UpdateIcon width={12} height={12} /> Atualização</span>}
@@ -172,7 +178,19 @@ export function GameTile(props: TileProps) {
         <div className="card-info">
           <div className="card-title">{game.title}</div>
           <div className="card-sub">{(game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform]}</div>
-          <div className="card-detail">{detail}</div>
+          {game.installed ? (
+            <div className="card-detail">{detail}</div>
+          ) : (
+            <button
+              className="card-detail card-install"
+              title="Abrir a instalação"
+              onClick={stop(primary)}
+              onDoubleClick={(e) => e.stopPropagation()}
+              disabled={!game.install}
+            >
+              <DownloadIcon width={14} height={14} /> Instalar
+            </button>
+          )}
         </div>
         {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
       </div>

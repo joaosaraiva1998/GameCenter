@@ -126,7 +126,7 @@ export interface GameCenterApi {
   connectAccount(id: 'epic' | 'gog'): Promise<{ ok: boolean; error?: string }>;
   disconnectAccount(id: 'epic' | 'gog'): Promise<void>;
   /** Opens Steam's sign-in page and returns the SteamID64. */
-  /** Switches Steam games set to 'update on launch' to 'always keep updated' (restarts Steam). */
-  steamKeepUpdated(): Promise<{ ok: boolean; changed: number; error?: string }>;
+  /** Starts pending Steam updates now (all, or the given app ids). Restarts Steam. */
+  steamKeepUpdated(appIds?: string[]): Promise<{ ok: boolean; changed: number; error?: string }>;
   steamSignIn(): Promise<{ ok: boolean; steamId?: string; error?: string }>;
 }

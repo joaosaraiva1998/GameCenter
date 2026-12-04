@@ -131,7 +131,23 @@ export function App() {
     else setToast(adding ? `${g.title} ocultado` : `${g.title} voltou à biblioteca`);
   };
 
+  /** Starts pending Steam updates now (one game or all); Steam restarts to pick it up. */
+  const steamUpdateNow = async (g?: Game) => {
+    const what = g ? `"${g.title}" começa` : 'Os jogos da Steam com atualização pendente começam';
+    if (!window.confirm(`${what} a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?`)) return;
+    setToast('A reiniciar a Steam para começar a atualização…');
+    const r = await window.gameCenter.steamKeepUpdated(g ? [g.platformGameId] : undefined);
+    setToast(
+      !r.ok
+        ? r.error ?? 'Não consegui iniciar a atualização na Steam.'
+        : r.changed
+          ? `${g ? g.title : `${r.changed} jogos`}: a atualizar. A Steam está a reabrir.`
+          : 'Não há atualizações da Steam por iniciar.'
+    );
+  };
+
   const run = async (g: Game, which: RunKind | DetailAction) => {
+    if (which === 'update' && g.platform === 'steam' && hasPendingUpdate(g)) return steamUpdateNow(g);
     const action =
       which === 'folder'
         ? g.installPath
@@ -274,12 +290,7 @@ export function App() {
                 await window.gameCenter.run({ kind: 'url', url: 'steam://nav/downloads' });
                 setToast('A abrir as transferências da Steam…');
               }}
-              onSteamKeepUpdated={async () => {
-                if (!window.confirm('Os jogos da Steam com atualização pendente passam a "Prioridade alta", e a Steam começa logo a atualizá-los.\n\nA Steam vai fechar e voltar a abrir. Continuar?')) return;
-                setToast('A reiniciar a Steam para ativar as atualizações automáticas…');
-                const r = await window.gameCenter.steamKeepUpdated();
-                setToast(!r.ok ? (r.error ?? 'Não consegui mudar as atualizações da Steam.') : r.changed ? `${r.changed} jogos vão atualizar já. A Steam está a reabrir.` : 'Não há atualizações da Steam por iniciar.');
-              }}
+              onSteamKeepUpdated={() => steamUpdateNow()}
             />
           ) : view === 'home' ? (
             <>

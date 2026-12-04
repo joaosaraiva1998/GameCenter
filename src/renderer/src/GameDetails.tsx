@@ -86,7 +86,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
           )}
           {game.installed && game.updateAction && (
             <button className={`big ${pending ? 'btn-update' : 'btn-ghost'}`} onClick={() => onRun('update')}>
-              <UpdateIcon width={18} /> {pending ? (game.platform === 'steam' ? 'Atualizar na Steam' : 'Atualizar') : 'Procurar atualizações'}
+              <UpdateIcon width={18} /> {pending ? (game.platform === 'steam' ? 'Atualizar agora' : 'Atualizar') : 'Procurar atualizações'}
             </button>
           )}
           <button className={`btn-ghost big ${favorite ? 'fav-on' : ''}`} onClick={onToggleFavorite}>
@@ -119,7 +119,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             </p>
           )}
           {game.platform === 'steam' && pending && (
-            <p className="muted small">A Steam não deixa outras apps iniciar atualizações. "Atualizar na Steam" abre as transferências: carrega no botão de transferir ao lado do jogo. Se o jogo estiver em "Atualizar ao iniciar", também atualiza quando o abres.</p>
+            <p className="muted small">A Steam não deixa outras apps iniciar atualizações diretamente. "Atualizar agora" põe o jogo em prioridade alta e reinicia a Steam, que começa logo a transferir.</p>
           )}
         </div>
       </div>

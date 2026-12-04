@@ -152,8 +152,8 @@ app.whenReady().then(() => {
     connect(id).then(() => ({ ok: true }), errorResult)
   );
   ipcMain.handle('accounts:disconnect', (_e, id: 'epic' | 'gog') => disconnect(id));
-  ipcMain.handle('steam:keepUpdated', async () => {
-    const r = await keepSteamGamesUpdated().catch((e) => ({ ok: false, changed: 0, error: (e as Error).message }));
+  ipcMain.handle('steam:keepUpdated', async (_e, appIds?: string[]) => {
+    const r = await keepSteamGamesUpdated(Array.isArray(appIds) ? appIds.map(String) : undefined).catch((e) => ({ ok: false, changed: 0, error: (e as Error).message }));
     if (r.ok && r.changed) setTimeout(() => void scanAll(), 15000);
     return r;
   });

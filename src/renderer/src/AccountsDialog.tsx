@@ -65,7 +65,8 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
     onClose();
   };
 
-  const AccountRow = ({ id, name }: { id: 'epic' | 'gog'; name: string }) => {
+  // Plain function (not a component) so the rows are not remounted on every render
+  const accountRow = (id: 'epic' | 'gog', name: string) => {
     const acc = status[id];
     return (
       <div className="account">
@@ -131,8 +132,8 @@ export function AccountsDialog({ settings, onClose, onChanged }: Props) {
           </div>
         </div>
 
-        <AccountRow id="epic" name="Epic Games" />
-        <AccountRow id="gog" name="GOG" />
+        {accountRow('epic', 'Epic Games')}
+        {accountRow('gog', 'GOG')}
 
         <h3>Só jogos instalados</h3>
         {LOCAL_ONLY.map((p) => (

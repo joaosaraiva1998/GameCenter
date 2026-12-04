@@ -1,0 +1,30 @@
+name: Testes
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  schedule:
+    # Every Monday at 07:00 (Lisbon winter time): catches changes in the
+    # platforms' data formats or in dependencies even without new commits.
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: windows-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verificação de tipos
+        run: npm run typecheck
+      - name: Testes (parsers, filtros, contas, Steam, interface)
+        run: npm test
+      - name: Build
+        run: npm run build
