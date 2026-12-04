@@ -415,8 +415,8 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .dd-count { color: var(--muted); font-size: 12px; }
 .dd-empty { padding: 8px 10px; color: var(--muted); font-size: 13px; }
 .dd-clear { width: 100%; margin-top: 4px; padding: 7px; border-top: 1px solid #3a3e46; font-size: 13px; color: var(--accent-hi); }
-.filter-drawer { position: relative; background: #1f2125; border-radius: 8px; padding: 34px 34px 18px; }
-.drawer-close { position: absolute; top: 10px; right: 12px; font-size: 16px; }
+.filter-drawer { position: relative; background: #1f2125; border-radius: 8px; padding: 52px 34px 18px; }
+.drawer-close { position: absolute; top: 10px; right: 12px; font-size: 16px; z-index: 1; }
 .drawer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 10px; }
 .drawer-foot { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
 .drawer-btn { padding: 7px 26px; border-radius: 4px; background: #2e3137; font-size: 13px; color: var(--muted); }
