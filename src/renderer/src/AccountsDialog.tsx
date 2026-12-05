@@ -18,7 +18,8 @@ type Busy = null | OnlineAccountId | 'steam';
  * Microsoft erases it after 3 s, so the browser can't hand it over: they open the official
  * page in a window of the app instead (in-memory, nothing kept), which catches the code itself.
  */
-const WINDOW_LOGIN: OnlineAccountId[] = ['gog', 'xbox', 'ea', 'ubisoft', 'battlenet'];
+// GOG logs in in the real browser: its human check (reCAPTCHA) fails inside app windows
+const WINDOW_LOGIN: OnlineAccountId[] = ['xbox', 'ea', 'ubisoft', 'battlenet'];
 
 const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'epic', name: 'Epic Games Launcher' },
@@ -240,7 +241,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
       return status.gog
         ? null
         : t('Pelo GOG Galaxy só vejo os jogos que ele já sincronizou neste PC. Para veres a biblioteca toda, usa “{button}” na linha {name} acima.', {
-            button: t('Entrar'),
+            button: t('Entrar no navegador'),
             name: 'GOG'
           });
     const web: Partial<Record<PlatformId, string>> = { ea: 'EA app', ubisoft: 'Ubisoft Connect', battlenet: 'Battle.net' };
@@ -323,7 +324,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               <button className="primary" onClick={() => connect(id)} disabled={busy !== null}>
                 {t(busy === id ? 'Continua na janela de login…' : 'Entrar')}
               </button>
-              {(id === 'gog' || id === 'xbox') && (
+              {id === 'xbox' && (
                 <button className="link small" onClick={() => openBrowser(id)} disabled={busy !== null}>
                   {t('ou no navegador')}
                 </button>
