@@ -1,6 +1,6 @@
 {
   "name": "game-hub",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Biblioteca unificada de jogos para Windows",
   "main": "out/main/index.js",
   "scripts": {
