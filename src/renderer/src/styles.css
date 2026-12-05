@@ -256,6 +256,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .dialog { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; width: min(640px, 92vw); max-height: 88vh; overflow-y: auto; padding: 24px 28px; box-shadow: 0 30px 80px #000; user-select: text; }
 .dialog h2 { margin: 0 0 8px; font-size: 22px; }
 .dialog h3 { margin: 22px 0 8px; font-size: 15px; }
+.settings-tabs { margin: 8px 0 4px; }
+.dialog [role='tabpanel'] > h3:first-child { margin-top: 16px; }
+.dialog [role='tabpanel'] { min-height: 320px; }
 .platform-list { display: flex; flex-direction: column; gap: 6px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 10px; color: var(--muted); }
 .manual-form { display: flex; flex-direction: column; gap: 8px; }

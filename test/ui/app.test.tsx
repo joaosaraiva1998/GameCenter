@@ -356,6 +356,7 @@ describe('Contas e Definições', () => {
   it('adds a manual game in the settings and saves', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Plataformas' }));
     mock.api.pickExe.mockResolvedValue('C:\\Jogos\\x.exe' as never);
     fireEvent.change(await screen.findByPlaceholderText('Nome'), { target: { value: 'Jogo X' } });
     // The path can only come from the file dialog
@@ -366,6 +367,27 @@ describe('Contas e Definições', () => {
     fireEvent.click(screen.getByText('Adicionar'));
     fireEvent.click(screen.getByText('Guardar e atualizar'));
     await waitFor(() => expect(mock.settings().manualGames.map((g) => g.title)).toContain('Jogo X'));
+  });
+});
+
+describe('Separadores das Definições', () => {
+  it('shows Idioma first, with the tray option and the error log, and keeps changes across tabs', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    expect((await screen.findAllByRole('tab')).map((b) => b.textContent)).toEqual(['Idioma', 'Início', 'Plataformas']);
+    expect(screen.getByText(/área de notificação/)).toBeTruthy();
+    expect(screen.getByText('Registos de Erros')).toBeTruthy();
+    expect(screen.queryByText('Adicionar jogo à mão')).toBeNull();
+    expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Início' }));
+    fireEvent.click(screen.getByLabelText('Steam · Instalados'));
+    expect(screen.queryByText(/área de notificação/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Plataformas' }));
+    expect(screen.getByText('Adicionar jogo à mão')).toBeTruthy();
+    expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeHidden: ['steam:installed'] })));
   });
 });
 
@@ -388,6 +410,7 @@ describe('Capa de um jogo manual', () => {
     mock = installMockApi();
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Plataformas' }));
     fireEvent.click(await screen.findByText('Escolher foto…'));
     await waitFor(() => expect(mock.api.pickImage).toHaveBeenCalled());
     expect(await screen.findByDisplayValue('Foto escolhida do PC')).toBeTruthy();
@@ -414,6 +437,7 @@ describe('Linhas do Início', () => {
     mock = installMockApi();
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Início' }));
     fireEvent.click(await screen.findByLabelText('Steam · Por Instalar'));
     fireEvent.click(screen.getByLabelText('Steam · Instalados'));
     fireEvent.click(screen.getByText('Guardar e atualizar'));
@@ -435,6 +459,7 @@ describe('Ordem das linhas do Início', () => {
     mock = installMockApi();
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Início' }));
     fireEvent.click(await screen.findByLabelText('Subir Mais Jogados'));
     expect((screen.getByLabelText('Subir Mais Jogados') as HTMLButtonElement).disabled).toBe(true); // now first
     fireEvent.click(screen.getByText('Guardar e atualizar'));

@@ -384,6 +384,13 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               <div className="grow">
                 <div className="account-name">{t(p.name)}</div>
                 <div className="muted small">{st.text}</div>
+                {(p.id === 'epic' || p.id === 'gog') && !status[p.id] && (
+                  <div className="muted small launcher-hint">
+                    {t('Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “Entrar no navegador” na linha {name} acima.', {
+                      name: p.id === 'epic' ? 'Epic Games' : 'GOG'
+                    })}
+                  </div>
+                )}
                 {!linked && linking === p.id && acc && (
                   <div className="paste-code">
                     {acc.signedIn ? (

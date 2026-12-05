@@ -330,5 +330,7 @@ export const EN: Record<string, string> = {
   "Subir {row}": "Move {row} up",
   "Descer {row}": "Move {row} down",
   "Repor a ordem e mostrar todas": "Reset the order and show all",
-  "Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.": "Here you link the launchers on this PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net and others) with the account you signed into them with: you confirm before linking, and I show the installed games. I don't read passwords or tokens, and nothing leaves your PC."
+  "Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.": "Here you link the launchers on this PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net and others) with the account you signed into them with: you confirm before linking, and I show the installed games. I don't read passwords or tokens, and nothing leaves your PC.",
+  "Idioma": "Language",
+  "Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “Entrar no navegador” na linha {name} acima.": "Through the launcher I only see installed games. To also see the ones you own but haven't installed, use “Sign in with browser” on the {name} row above."
 };
