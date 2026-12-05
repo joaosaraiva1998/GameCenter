@@ -342,6 +342,6 @@ export const EN: Record<string, string> = {
   "Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.": "Sign in with each platform's account to see your whole library: installed games, the ones you own but haven't installed, and playtime.",
   "Ligadas pelo PC (alternativa)": "Linked through this PC (alternative)",
   "Forma secundária, para quando não entras com a conta acima. Pelo launcher falta informação: em geral só vejo os jogos instalados, sem os que tens por instalar nem o tempo de jogo. Confirmas tu antes de ligar; não leio palavras-passe nem tokens, e nada sai do teu PC.": "A secondary way, for when you don't sign in above. Through the launcher some information is missing: usually I only see installed games, without the ones you own but haven't installed or playtime. You confirm before linking; I don't read passwords or tokens, and nothing leaves your PC.",
-  "conta Epic": "Epic account",
-  "conta GOG n.º …{id}": "GOG account no. …{id}"
+  "conta {platform}": "{platform} account",
+  "conta {platform} n.º …{id}": "{platform} account no. …{id}"
 };

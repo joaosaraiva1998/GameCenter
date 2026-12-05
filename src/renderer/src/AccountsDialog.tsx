@@ -31,8 +31,9 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
 
 /** A launcher account's name as the app shows it, in the chosen language */
 export function accountLabel(name: string): string {
-  const gog = /^conta GOG n\.º …(\w+)$/.exec(name);
-  return gog ? t('conta GOG n.º …{id}', { id: gog[1] }) : t(name);
+  const m = /^conta (\S+)(?: n\.º …(\w+))?$/.exec(name);
+  if (!m) return t(name);
+  return m[2] ? t('conta {platform} n.º …{id}', { platform: m[1], id: m[2] }) : t('conta {platform}', { platform: m[1] });
 }
 
 /** Text for a platform without online login, from the last scan. */
