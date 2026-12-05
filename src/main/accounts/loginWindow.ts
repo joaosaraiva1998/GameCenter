@@ -11,12 +11,19 @@ export function openLoginWindow(opts: {
   title: string;
   /** Called on every navigation; return a value to finish. */
   capture: (url: string, win: BrowserWindow) => Promise<string | undefined> | string | undefined;
+  /** Also calls `capture` every this many ms (for pages that finish without navigating) */
+  poll?: number;
+  /** false: a hidden window that reuses a saved web session (no typing) */
+  show?: boolean;
+  /** Gives up after this many ms */
+  timeout?: number;
 }): Promise<string> {
   return new Promise((resolve, reject) => {
     const win = new BrowserWindow({
       width: 520,
       height: 760,
       title: opts.title,
+      show: opts.show !== false,
       autoHideMenuBar: true,
       webPreferences: { session: session.fromPartition(opts.partition), contextIsolation: true, sandbox: true }
     });
@@ -25,9 +32,11 @@ export function openLoginWindow(opts: {
       win.webContents.getUserAgent().replace(/ Electron\/\S+/, '').replace(/ game-center\/\S+/i, '')
     );
     let done = false;
+    let lastLogged = '';
     const check = async (url: string) => {
       if (done) return;
-      console.log(`[login] ${opts.title} → ${url.split('?')[0]}`);
+      if (url !== lastLogged) console.log(`[login] ${opts.title} → ${url.split('?')[0]}`);
+      lastLogged = url;
       try {
         const v = await opts.capture(url, win);
         if (v) {
@@ -49,7 +58,13 @@ export function openLoginWindow(opts: {
       if (details.resourceType === 'mainFrame' && details.webContentsId === win.webContents.id) void check(details.url);
       cb({});
     });
-    win.on('closed', () => ses.webRequest.onBeforeRequest(null));
+    const giveUp = opts.timeout ? setTimeout(() => !win.isDestroyed() && win.close(), opts.timeout) : undefined;
+    const timer = opts.poll ? setInterval(() => !win.isDestroyed() && void check(win.webContents.getURL()), opts.poll) : undefined;
+    win.on('closed', () => {
+      if (timer) clearInterval(timer);
+      if (giveUp) clearTimeout(giveUp);
+      ses.webRequest.onBeforeRequest(null);
+    });
     win.webContents.on('will-navigate', (_e, url) => void check(url));
     win.webContents.on('will-redirect', (_e, url) => void check(url));
     win.webContents.on('did-navigate', (_e, url) => void check(url));

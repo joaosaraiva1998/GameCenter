@@ -18,7 +18,7 @@ type Busy = null | OnlineAccountId | 'steam';
  * Microsoft erases it after 3 s, so the browser can't hand it over: they open the official
  * page in a window of the app instead (in-memory, nothing kept), which catches the code itself.
  */
-const WINDOW_LOGIN: OnlineAccountId[] = ['gog', 'xbox'];
+const WINDOW_LOGIN: OnlineAccountId[] = ['gog', 'xbox', 'ea', 'ubisoft', 'battlenet'];
 
 const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'epic', name: 'Epic Games Launcher' },
@@ -219,7 +219,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     };
   }, [pasting]);
 
-  const HELP = {
+  const HELP: Partial<Record<OnlineAccountId, string>> = {
     epic: 'Abri o login da Epic no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página mostra um texto com "authorizationCode": copia esse texto todo (ou só o código) e cola aqui.',
     xbox: 'Abri o login da Microsoft no teu navegador (se não o vês, está na barra de tarefas). Entra com a conta da Xbox. No fim a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço todo (começa por login.live.com/oauth20_desktop.srf) e cola aqui. Nota: a Xbox só mostra os jogos que já jogaste pelo menos uma vez.',
     gog: 'Abri o login do GOG no teu navegador (se não o vês, está na barra de tarefas). Depois de entrares, a página fica em branco e parece que não deu: é normal, o código está no endereço. Nessa página carrega Ctrl+L e depois Ctrl+C para copiar o endereço: a app apanha-o sozinha (ou cola-o aqui).'
@@ -241,6 +241,14 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         : t('Pelo GOG Galaxy só vejo os jogos que ele já sincronizou neste PC. Para veres a biblioteca toda, usa “{button}” na linha {name} acima.', {
             button: t('Entrar'),
             name: 'GOG'
+          });
+    const web: Partial<Record<PlatformId, string>> = { ea: 'EA app', ubisoft: 'Ubisoft Connect', battlenet: 'Battle.net' };
+    if (web[id])
+      return status[id as OnlineAccountId]
+        ? null
+        : t('Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “{button}” na linha {name} acima.', {
+            button: t('Entrar'),
+            name: web[id]!
           });
     return t('Desta plataforma só consigo mostrar os jogos instalados: não tem login para outras apps, por isso os que tens por instalar não aparecem.');
   };
@@ -278,7 +286,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           )}
           {!acc && pasting === id && (
             <div className="paste-code">
-              <div className="muted small">{t(HELP[id])}</div>
+              <div className="muted small">{t(HELP[id] ?? '')}</div>
               <div className="row">
                 <input
                   className="grow"
@@ -403,6 +411,12 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         {accountRow('epic', 'Epic Games')}
         {accountRow('gog', 'GOG')}
         {accountRow('xbox', 'Xbox / Microsoft Store')}
+        {accountRow('ea', 'EA app')}
+        {accountRow('ubisoft', 'Ubisoft Connect')}
+        {accountRow('battlenet', 'Battle.net')}
+        <p className="muted small">
+          {t('A EA, a Ubisoft e a Battle.net não têm uma forma oficial de outras apps lerem a biblioteca. Uso a mesma ligação que apps como o Playnite: funciona, mas pode deixar de funcionar se elas a mudarem.')}
+        </p>
 
         <h3>{t('Ligadas pelo PC (alternativa)')}</h3>
         <p className="muted small">
@@ -414,7 +428,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           const st = localStatus(results.find((r) => r.platform === p.id), linked, acc?.name);
           const note = launcherNote(p.id);
           return (
-            <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
+            <div key={p.id} className={`account launcher ${st.found ? '' : 'disabled'}`}>
               <span className={`dot ${p.id}`} />
               <div className="grow">
                 <div className="account-name">{t(p.name)}</div>

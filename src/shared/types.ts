@@ -140,7 +140,7 @@ export interface LibrarySnapshot {
 }
 
 /** Platforms with a browser login in Contas */
-export type OnlineAccountId = 'epic' | 'gog' | 'xbox';
+export type OnlineAccountId = 'epic' | 'gog' | 'xbox' | 'ea' | 'ubisoft' | 'battlenet';
 
 /** The account signed into a launcher on this PC (EA, Ubisoft, Battle.net, Hytale). Only the name, never tokens. */
 export interface LauncherAccount {
@@ -155,6 +155,9 @@ export interface AccountsStatus {
   epic?: { displayName: string };
   gog?: { displayName: string };
   xbox?: { displayName: string };
+  ea?: { displayName: string };
+  ubisoft?: { displayName: string };
+  battlenet?: { displayName: string };
   /** SteamID found in the local Steam client, if any */
   steamDetectedId?: string;
 }
