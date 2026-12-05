@@ -1,4 +1,4 @@
-# Game Hub 1.0.4
+# Game Hub 1.0.5
 
 O Game Hub junta numa só biblioteca os jogos de todas as plataformas que tens no PC: **Steam, Epic Games, GOG, Xbox / Microsoft Store, EA app, Ubisoft Connect, Battle.net, Hytale** e jogos que adicionas à mão. Mostra os que tens instalados e, nas contas ligadas, os que tens mas ainda não instalaste. Cada jogo tem **Jogar** ou **Instalar**, que abre o launcher certo.
 
@@ -10,13 +10,13 @@ Requisitos: Windows 10/11 de 64 bits.
 
 ## Instalar
 
-1. Corre **Game-Hub-Setup-1.0.4.exe** e escolhe a língua (**Português** ou **English**). A app abre nessa língua; podes mudá-la depois em **Definições › Idioma**.
+1. Corre **Game-Hub-Setup-1.0.5.exe** e escolhe a língua (**Português** ou **English**). A app abre nessa língua; podes mudá-la depois em **Definições › Idioma**.
 2. Se aparecer "O Windows protegeu o seu PC" (SmartScreen), carrega em **Mais informações** → **Executar mesmo assim**. Aparece porque o instalador ainda não tem assinatura digital.
 3. Escolhe a pasta (por omissão `%LOCALAPPDATA%\Programs\Game Hub`; só para o teu utilizador, não precisa de administrador) e carrega em **Instalar**. No fim o Game Hub abre sozinho.
 4. Ficam atalhos **Game Hub** no ambiente de trabalho e no menu Iniciar.
 
-Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.4.exe`:
-`0DB9084F15B4E2267DD8F0431635ECCA543FCD98D60CE0BF45F77E56CA52E8BF` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.4.exe`).
+Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.5.exe`:
+`068CDC062CAB1B6033FD645CB1ED83BC20166AD3DD9D398CC0D890B261464916` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.5.exe`).
 
 ## Atualizar para uma versão nova
 
