@@ -11,3 +11,10 @@ describe('Xbox covers', () => {
     expect(g.coverUrl).toBe('https://store-images.s-microsoft.com/image/apps.1');
   });
 });
+
+describe('Xbox install link', () => {
+  it('opens the game page in the Store by its package name when there is no productId', () => {
+    const [g] = xboxFromTitles([{ type: 'Game', pfn: 'Codemasters.DiRT5_4cfye3zbe1gaw', name: 'DIRT 5', devices: ['PC'] }]);
+    expect(g.install).toEqual({ kind: 'url', url: 'ms-windows-store://pdp/?PFN=Codemasters.DiRT5_4cfye3zbe1gaw' });
+  });
+});

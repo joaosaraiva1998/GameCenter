@@ -161,7 +161,8 @@ export function xboxFromTitles(titles: TitleHubTitle[]): Game[] {
     const productId = t.productId ?? t.detail?.productId;
     const store = productId
       ? { kind: 'url' as const, url: `ms-windows-store://pdp/?ProductId=${productId}` }
-      : { kind: 'url' as const, url: `ms-windows-store://search/?query=${encodeURIComponent(t.name)}` };
+      : // TitleHub rarely sends the productId; the package family name opens the same Store page
+        { kind: 'url' as const, url: `ms-windows-store://pdp/?PFN=${encodeURIComponent(t.pfn)}` };
     out.push({
       id: `xbox:${t.pfn}`,
       platform: 'xbox',

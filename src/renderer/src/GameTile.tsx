@@ -1,3 +1,4 @@
+import { launcherPage } from '../../shared/launcherPage';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -7,7 +8,7 @@ import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons'
 import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
-export type RunKind = 'launch' | 'install' | 'folder' | 'verify' | 'uninstall';
+export type RunKind = 'launch' | 'install' | 'folder' | 'verify' | 'uninstall' | 'page';
 
 export interface TileProps {
   game: Game;
@@ -134,7 +135,7 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {item('Ver detalhes', onOpen)}
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
-      {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
+      {(launcherPage(game) || (game.installed && game.install)) && item('Abrir no launcher', () => onRun('page'))}
       {game.installed && game.verifyAction && item('Verificar ficheiros', () => onRun('verify'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
       {game.installed && game.uninstallAction && item('Desinstalar…', () => onRun('uninstall'), 'danger')}

@@ -1,3 +1,4 @@
+import { launcherPage } from '../../shared/launcherPage';
 import { useEffect, useState } from 'react';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
 import { DownloadIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
@@ -6,7 +7,7 @@ import { hasPendingUpdate, updateLabel } from './updates';
 import { missingInfo } from './missingInfo';
 import { locale, t } from '../../shared/i18n';
 
-export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify' | 'uninstall';
+export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify' | 'uninstall' | 'page';
 
 interface Props {
   game: Game;
@@ -122,7 +123,7 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
           </dl>
           <div className="details-links">
             {game.installed && game.installPath && <button className="btn-ghost" onClick={() => onRun('folder')}>{t('Abrir pasta do jogo')}</button>}
-            {game.installed && game.install && <button className="btn-ghost" onClick={() => onRun('install')}>{t('Abrir no launcher')}</button>}
+            {(launcherPage(game) || (game.installed && game.install)) && <button className="btn-ghost" onClick={() => onRun('page')}>{t('Abrir no launcher')}</button>}
             {game.verifyAction && <button className="btn-ghost" onClick={() => onRun('verify')}>{t('Verificar ficheiros')}</button>}
             <button className="btn-ghost" onClick={onToggleHidden}>{t(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo')}</button>
             {game.installed && game.uninstallAction && (
