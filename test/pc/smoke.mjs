@@ -421,14 +421,18 @@ if (firstLinked) {
   const libOff = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
   ok(`${name}: Desligar asks, unlinks and hides its games`, !!(await ev(`window.__confirmText`)) && !(await linkedNow()).includes(p) && libOff.filter((g) => g.platform === p).length === 0, await ev(`window.__confirmText`));
 }
-// GOG / Xbox help explains how to copy the blank page's address
-for (const [name, id] of [['GOG', 'gog'], ['Xbox / Microsoft Store', 'xbox']]) {
-  const btn = `[...(${rowSel(name)})?.querySelectorAll('button') ?? []].find((b) => b.textContent.includes('Entrar no navegador'))`;
-  if (!(await ev(`!!(${btn})`))) { ok(`${name}: help text`, false, 'no Entrar no navegador button'); continue; }
-  await ev(`(${btn}).click(); true`); await sleep(500);
-  a = await actions();
-  const help = await ev(`(${rowSel(name)}).querySelector('.paste-code')?.innerText ?? ''`);
-  ok(`${name}: browser login recorded and help mentions Ctrl+L / Ctrl+C`, a.some((x) => x.kind === 'openBrowserLogin' && x.id === id) && help.includes('Ctrl+L') && help.includes('Ctrl+C'), help.slice(0, 140).replace(/\n/g, ' / '));
+// GOG and Xbox sign in in an app window ("Entrar"); GOG also offers the browser, whose help
+// explains how to copy the blank page's address
+ok('Xbox / Microsoft Store: "Entrar" opens the official login in an app window', await ev(`[...(${rowSel('Xbox / Microsoft Store')})?.querySelectorAll('button') ?? []].some((b) => b.textContent.trim() === 'Entrar')`), await rowText('Xbox / Microsoft Store'));
+{
+  const btn = `[...(${rowSel('GOG')})?.querySelectorAll('button') ?? []].find((b) => b.textContent.includes('no navegador'))`;
+  if (!(await ev(`!!(${btn})`))) ok('GOG: help text', false, 'no "ou no navegador" link');
+  else {
+    await ev(`(${btn}).click(); true`); await sleep(500);
+    a = await actions();
+    const help = await ev(`(${rowSel('GOG')}).querySelector('.paste-code')?.innerText ?? ''`);
+    ok('GOG: browser login recorded and help mentions Ctrl+L / Ctrl+C', a.some((x) => x.kind === 'openBrowserLogin' && x.id === 'gog') && help.includes('Ctrl+L') && help.includes('Ctrl+C'), help.slice(0, 140).replace(/\n/g, ' / '));
+  }
 }
 ok('Contas: page text has no key-like strings', await ev(`!/[A-F0-9]{32}/.test(__t.q('.overlay').innerText)`));
 // browser login (recorded: no browser opens, no code is exchanged)
@@ -468,16 +472,23 @@ ok('Desligar: confirming disconnects that account only', a.length === 1 && a[0].
 await fakeAccounts(null);
 await closeContas();
 
-// Steam follows the Epic layout: one button on the right; sign-in (recorded) then paste the key
+// Steam: one button on the right, "Ligar com Web API key" (no browser); the SteamID comes from
+// the Steam on this PC, and the browser sign-in is only a fallback
 const steamRow = `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === 'Steam')`;
 const steamBtn = `(${steamRow})?.querySelector(':scope > button')`;
 await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(600);
-ok('Steam row: one button on the right, like Epic', await ev(`(${steamRow})?.querySelectorAll(':scope > button').length === 1 && (${steamBtn}).textContent.includes('Entrar no navegador')`), await rowText('Steam'));
+ok('Steam row: one button on the right, "Ligar com Web API key"', await ev(`(${steamRow})?.querySelectorAll(':scope > button').length === 1 && (${steamBtn}).textContent.includes('Ligar com Web API key')`), await rowText('Steam'));
 ok('Steam row: no key field before signing in', await ev(`!(${steamRow}).querySelector('input')`));
 await actions();
 await ev(`(${steamBtn}).click(); true`); await sleep(600);
 a = await actions();
-ok('Steam: "Entrar no navegador" asks for the Steam browser sign-in', a.length === 1 && a[0].kind === 'steamLogin', JSON.stringify(a));
+ok('Steam: "Ligar com Web API key" opens no browser', a.length === 0, JSON.stringify(a));
+if (!(await ev(`(${steamRow}).innerText.includes('Conta Steam:')`))) {
+  // No Steam account on this PC: use the browser fallback (recorded)
+  await ev(`__t.click([...(${steamRow}).querySelectorAll('.paste-code button')].find((b) => b.textContent.includes('navegador')))`); await sleep(600);
+  a = await actions();
+  ok('Steam: browser sign-in only as the fallback', a.length === 1 && a[0].kind === 'steamLogin', JSON.stringify(a));
+}
 const steamKey = `(${steamRow})?.querySelector('.paste-code input')`;
 ok('Steam: key box is a password field and empty', await ev(`(${steamKey})?.type === 'password' && (${steamKey}).value === ''`));
 await ev(`__t.type(${steamKey}, '00000000000000000000000000000000'); true`); await sleep(150);
@@ -497,7 +508,7 @@ ok('Steam Desligar asks for confirmation; cancel keeps it', !!(await ev(`window.
 await ev(`(() => { window.confirm = () => true; (${steamBtn}).click(); return true; })()`); await sleep(800);
 await closeContas();
 sv = await saves();
-ok('Steam Desligar sends steamApiKey "" and steamId ""', sv.some((x) => x.steamApiKey === 'empty' && x.steamId === 'empty'), JSON.stringify(sv));
+ok('Steam Desligar saves an empty SteamID (the key is deleted by "forget Steam" in main)', sv.some((x) => x.steamId === 'empty'), JSON.stringify(sv));
 st2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
 ok('Steam Desligar: key and SteamID gone', !st2.hasSteamApiKey && !st2.steamId, `hasSteamApiKey=${st2.hasSteamApiKey} steamId=${st2.steamId ? 'set' : 'empty'}`);
 

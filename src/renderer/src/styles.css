@@ -6,7 +6,7 @@
   --border: #2c3038;
   --text: #f2f3f5;
   --muted: #9aa0ab;
-  --logo: #7a8b4a; /* army green of the logo */
+  --logo: var(--accent); /* same green as the Jogar button */
   --accent: #1fa34a;
   --accent-hi: #27c25a;
   --accent-glow: rgba(39, 194, 90, 0.35);
