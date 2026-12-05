@@ -23,7 +23,7 @@ function show(win: BrowserWindow): void {
 
 /**
  * With "keep running" on (the default), closing the window hides it next to the clock
- * and the app keeps running; the tray icon brings it back, and "Sair" really quits.
+ * and the app keeps running; the tray icon brings it back, and "Fechar" really quits.
  */
 export function setupTray(win: BrowserWindow, on: boolean): void {
   enabled = on;
@@ -38,10 +38,10 @@ export function setupTray(win: BrowserWindow, on: boolean): void {
   tray.setToolTip('Game Hub');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: tr('Abrir o Game Hub'), click: () => show(win) },
-      { label: tr('Minimizar a janela'), click: () => minimize(win) },
+      { label: tr('Abrir'), click: () => show(win) },
+      { label: tr('Minimizar'), click: () => minimize(win) },
       { type: 'separator' },
-      { label: tr('Sair'), click: () => app.quit() }
+      { label: tr('Fechar'), click: () => app.quit() }
     ])
   );
   // A click on the icon brings the window up, or minimizes it if it's already up
@@ -58,7 +58,7 @@ export function attachTrayBehaviour(win: BrowserWindow): void {
     win.hide();
     if (!told && tray) {
       told = true;
-      tray.displayBalloon({ title: 'Game Hub', content: tr('O Game Hub continua a correr aqui. Para sair, usa "Sair" neste ícone.') });
+      tray.displayBalloon({ title: 'Game Hub', content: tr('O Game Hub continua a correr aqui. Para sair, usa "Fechar" neste ícone.') });
     }
   });
 }

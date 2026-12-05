@@ -216,7 +216,7 @@ export const EN: Record<string, string> = {
   "Não ligado · encontrei o launcher e {games}": "Not linked · found the launcher and {games}",
   "Não ligado. O login abre a página oficial numa janela; escreves tu os teus dados.": "Not linked. Sign-in opens the official page in a window; you type your own details.",
   "Não ligado: só mostro os jogos instalados": "Not linked: only installed games are shown",
-  "O Game Hub continua a correr aqui. Para sair, usa \"Sair\" neste ícone.": "Game Hub keeps running here. To quit, use \"Quit\" on this icon.",
+  "O Game Hub continua a correr aqui. Para sair, usa \"Fechar\" neste ícone.": "Game Hub keeps running here. To quit, use \"Close\" on this icon.",
   "O Google não deixa entrar em janelas de apps. Continua no navegador.": "Google doesn't allow sign-in inside app windows. Continue in the browser.",
   "O launcher da Epic está avariado. Repara-o em Definições do Windows › Aplicações › Epic Games Launcher › Modificar.": "The Epic launcher is broken. Repair it in Windows Settings › Apps › Epic Games Launcher › Modify.",
   "O tempo de jogo vem da Steam e da Epic (com a conta ligada). O tamanho só é conhecido nos jogos instalados.": "Playtime comes from Steam and Epic (with the account linked). Size is only known for installed games.",
@@ -226,7 +226,7 @@ export const EN: Record<string, string> = {
   "Os detalhes de jogo do teu perfil têm de estar públicos.": "Your profile's game details must be public.",
   "Os jogos da Steam com atualização pendente começam a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?": "Steam games with a pending update will start updating now (high priority).\n\nSteam will close and reopen. Continue?",
   "Outros Launchers": "Other Launchers",
-  "Para sair de vez, usa \"Sair\" no ícone do Game Hub junto ao relógio.": "To quit for good, use \"Quit\" on the Game Hub icon next to the clock.",
+  "Para sair de vez, usa \"Fechar\" no ícone do Game Hub junto ao relógio.": "To quit for good, use \"Close\" on the Game Hub icon next to the clock.",
   "Pasta": "Folder",
   "Pesquisar na tua biblioteca": "Search your library",
   "Plataforma": "Platform",
@@ -360,5 +360,7 @@ export const EN: Record<string, string> = {
   "A Google não deixa entrar em janelas de apps, e a {name} não tem login pelo navegador que passe o acesso à app. Entra com o email e a palavra-passe da tua conta {name}. Se a criaste com a Google, define primeiro uma palavra-passe no site da {name} (segurança da conta).": "Google doesn't allow signing in inside app windows, and {name} has no browser sign-in that could hand the access to the app. Sign in with your {name} account's email and password. If you created it with Google, first set a password on the {name} website (account security).",
   "Instalar {title}": "Install {title}",
   "Jogar {title}": "Play {title}",
-  "Detalhes de {title}": "Details of {title}"
+  "Detalhes de {title}": "Details of {title}",
+  "Abrir": "Open",
+  "Minimizar": "Minimize"
 };

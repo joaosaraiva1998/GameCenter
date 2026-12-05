@@ -74,7 +74,7 @@ Em **Contas** há duas formas de ligar cada plataforma. **O primeiro login é se
 
 ### Definições
 Três separadores:
-- **Idioma**: Português ou English; **ficar na área de notificação** (junto ao relógio) ao minimizar ou fechar (para sair de vez, "Sair" no ícone); **Registos de Erros** com o local do ficheiro e **Abrir pasta**.
+- **Idioma**: Português ou English; **ficar na área de notificação** (junto ao relógio) ao minimizar ou fechar (o ícone tem **Abrir**, **Minimizar** e **Fechar**; "Fechar" sai de vez); **Registos de Erros** com o local do ficheiro e **Abrir pasta**.
 - **Início**: que filas aparecem no Início e por que ordem (↑ ↓).
 - **Plataformas**: liga ou desliga cada uma na biblioteca, e **Adicionar Jogo à Mão**: nome, o `.exe` (escolhido sempre com **Escolher…**) e capa (endereço de imagem ou **Escolher foto…** do PC; a app guarda uma cópia).
 
