@@ -5,9 +5,9 @@ import { env, exists, readText } from '../util/fs';
 import { readUninstallEntries } from '../util/registry';
 
 /**
- * Epic, GOG Galaxy, EA, Ubisoft, Battle.net and Hytale: besides any account login, for other apps. Instead we use the
- * account the user signed into in the launcher on this PC: only its name is read (never
- * tokens), and the user confirms before linking.
+ * Epic, GOG Galaxy, EA, Ubisoft, Battle.net and Hytale can be linked with the account the
+ * user signed into in the launcher on this PC: only whether there is a session (and its name,
+ * when it is in plain text) is read, never tokens, and the user confirms before linking.
  */
 
 /** "joao@gmail.com" → "j***@gmail.com" */
@@ -118,8 +118,12 @@ export async function launcherAccount(id: PlatformId, lib: LibrarySnapshot): Pro
       return { signedIn: !!uid, name: uid ? `conta EA n.º …${uid.slice(-4)}` : undefined, open: LAUNCHER_ACTIONS.ea };
     }
     case 'epic': {
-      const ini = await readText(path.join(LOCAL(), 'EpicGamesLauncher', 'Saved', 'Config', 'Windows', 'GameUserSettings.ini'));
-      const signedIn = !!ini && epicRemembered(ini);
+      // Older launchers keep it under Windows, newer ones under WindowsEditor
+      let signedIn = false;
+      for (const dir of ['Windows', 'WindowsEditor']) {
+        const ini = await readText(path.join(LOCAL(), 'EpicGamesLauncher', 'Saved', 'Config', dir, 'GameUserSettings.ini'));
+        if (ini && epicRemembered(ini)) signedIn = true;
+      }
       return { signedIn, name: signedIn ? 'conta Epic' : undefined, open: LAUNCHER_ACTIONS.epic };
     }
     case 'gog': {
