@@ -256,6 +256,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .dialog { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; width: min(640px, 92vw); max-height: 88vh; overflow-y: auto; padding: 24px 28px; box-shadow: 0 30px 80px #000; user-select: text; }
 .dialog h2 { margin: 0 0 8px; font-size: 22px; }
 .dialog h3 { margin: 22px 0 8px; font-size: 15px; }
+.settings-tabs { margin: 8px 0 4px; }
+.dialog [role='tabpanel'] > h3:first-child { margin-top: 16px; }
+.dialog [role='tabpanel'] { min-height: 320px; }
+.launcher-warn { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #f5a62322; border: 1px solid #f5a62366; color: var(--text); }
 .platform-list { display: flex; flex-direction: column; gap: 6px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 10px; color: var(--muted); }
 .manual-form { display: flex; flex-direction: column; gap: 8px; }
@@ -459,7 +463,7 @@ img.fit { object-fit: contain !important; object-position: center !important; ba
 .menu button.danger:hover, .btn-ghost.danger:hover { background: #ff5c5c22; color: #ff9a9a; }
 
 /* Definições › Início: which rows the home page shows, and their order */
-.home-rows { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+.home-rows { display: flex; flex-direction: column; gap: 2px; }
 .home-row { gap: 4px; padding: 2px 4px; border-radius: 6px; }
 .home-row:hover { background: #ffffff0a; }
 .home-row label { gap: 8px; cursor: pointer; }
