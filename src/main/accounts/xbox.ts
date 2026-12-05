@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import { Game } from '../../shared/types';
 import { openLoginWindow } from './loginWindow';
 import { getToken, setToken, Token } from './store';
@@ -56,7 +57,7 @@ async function msToken(params: Record<string, string>, displayName?: string): Pr
       t.displayName = x.gamertag ?? 'Xbox';
     } catch (e) {
       // The Microsoft account works but has no Xbox profile yet
-      throw new Error(`Esta conta Microsoft não tem perfil Xbox ativo (${(e as Error).message}).`);
+      throw new Error(tr('Esta conta Microsoft não tem perfil Xbox ativo ({error}).', { error: (e as Error).message }));
     }
   }
   return t;
@@ -73,7 +74,7 @@ async function xblPost(url: string, body: unknown): Promise<XblResponse> {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-xbl-contract-version': '1' },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`Xbox Live respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('Xbox Live respondeu {status}', { status: res.status }));
   return (await res.json()) as XblResponse;
 }
 
@@ -117,7 +118,7 @@ export async function loginXbox(): Promise<Token> {
   const code = await openLoginWindow({
     url: XBOX_BROWSER_LOGIN,
     partition: 'xbox-login',
-    title: 'Entrar na Microsoft / Xbox',
+    title: tr('Entrar na Microsoft / Xbox'),
     capture: (url) => (url.startsWith(REDIRECT_URI) ? (new URL(url).searchParams.get('code') ?? undefined) : undefined)
   });
   const t = await msToken({ grant_type: 'authorization_code', code });
@@ -186,7 +187,7 @@ export async function fetchXboxLibrary(): Promise<Game[] | undefined> {
     { headers: { Authorization: x.auth, 'x-xbl-contract-version': '2', 'Accept-Language': 'pt-PT', Accept: 'application/json' } }
   );
   if (res.status === 401 || res.status === 403) throw new Error('A sessão da Xbox expirou. Volta a ligar a conta em Contas.');
-  if (!res.ok) throw new Error(`Xbox respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('Xbox respondeu {status}', { status: res.status }));
   return xboxFromTitles(((await res.json()) as { titles?: TitleHubTitle[] }).titles ?? []);
 }
 

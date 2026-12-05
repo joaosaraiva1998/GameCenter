@@ -2,7 +2,8 @@ import { app } from 'electron';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { LibrarySnapshot, LOCAL_PLATFORMS, PlatformId, ScanResult, Settings } from '../shared/types';
-import { resetRegistryCache } from './util/registry';
+import { readUninstallEntries, resetRegistryCache } from './util/registry';
+import { addUninstallActions, addVerifyActions } from './uninstall';
 import { scanSteam } from './scanners/steam';
 import { scanEpic } from './scanners/epic';
 import { scanGog } from './scanners/gog';
@@ -14,6 +15,9 @@ import { scanManual } from './scanners/manual';
 import { scanOther } from './scanners/other';
 import { withOnlineLibrary } from './accounts';
 import { getSteamApiKey, getToken, setSteamApiKey } from './accounts/store';
+import { dirSize } from './util/dirSize';
+import { detectLanguage } from './language';
+import { setLang } from '../shared/i18n';
 import { applyMeta, lookup, MetaCache, needsLookup, normalizeTitle } from './metadata';
 
 const DEFAULT_SETTINGS: Settings = { manualGames: [], favorites: [], hidden: [], disabledPlatforms: [] };
@@ -50,6 +54,13 @@ async function writeJson(name: string, data: unknown): Promise<void> {
 /** Settings as stored, without secrets (older versions kept the Steam key here: move it out). */
 export async function getSettings(): Promise<Settings> {
   const s = await readJson<Settings>('settings.json', DEFAULT_SETTINGS);
+  if (!s.language) {
+    // Someone who already used the app (all in Portuguese) keeps Portuguese unless the installer says otherwise
+    const existing = await fs.access(file('settings.json')).then(() => true, () => false);
+    s.language = await detectLanguage(existing ? 'pt' : undefined);
+    await writeJson('settings.json', s);
+  }
+  setLang(s.language); // texts made here (notes, errors, tray) follow it
   if (s.steamApiKey !== undefined) {
     if (s.steamApiKey.trim()) await setSteamApiKey(s.steamApiKey.trim());
     delete s.steamApiKey;
@@ -62,6 +73,7 @@ export async function saveSettings(s: Settings): Promise<Settings> {
   const { steamApiKey, hasSteamApiKey: _ignored, ...rest } = { ...DEFAULT_SETTINGS, ...s };
   if (steamApiKey !== undefined) await setSteamApiKey(steamApiKey.trim() || undefined);
   await writeJson('settings.json', rest);
+  setLang(rest.language);
   return { ...rest, hasSteamApiKey: !!(await getSteamApiKey()) };
 }
 
@@ -153,6 +165,8 @@ export function scanAll(): Promise<LibrarySnapshot> {
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
     }
     tidyXbox(results, !!settings.showXboxPlayed);
+    addVerifyActions(results);
+    addUninstallActions(results, process.platform === 'win32' ? await readUninstallEntries().catch(() => []) : []);
     // One cache shared with a running enrich loop, so neither overwrites the other's changes
     const meta = liveMeta ?? (await readJson<MetaCache>('metadata.json', {}));
     liveMeta = meta;
@@ -161,11 +175,40 @@ export function scanAll(): Promise<LibrarySnapshot> {
     latest = snap;
     await writeJson('library.json', snap);
     void enrich(snap, meta);
+    void fillSizes();
     return snap;
   })().finally(() => {
     scanning = null;
   });
   return scanning;
+}
+
+let sizing = false;
+
+/** Measures the install folder of games whose launcher doesn't record their size (e.g. Epic after a repair). */
+async function fillSizes(): Promise<void> {
+  if (sizing) return;
+  sizing = true;
+  try {
+    const done = new Set<string>();
+    for (;;) {
+      const g = latest?.results
+        .flatMap((r) => r.games)
+        .find((x) => x.installed && x.installPath && x.sizeBytes === undefined && x.platform !== 'xbox' && !done.has(x.id));
+      if (!g) break;
+      done.add(g.id);
+      const bytes = await dirSize(g.installPath!);
+      if (!bytes || !latest) continue;
+      for (const r of latest.results) for (const x of r.games) if (x.id === g.id) x.sizeBytes = bytes;
+      await writeJson('library.json', latest);
+      const now = latest;
+      listeners.forEach((l) => l(now));
+    }
+  } catch (e) {
+    console.error('[tamanho]', e);
+  } finally {
+    sizing = false;
+  }
 }
 
 type Listener = (s: LibrarySnapshot) => void;

@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import path from 'node:path';
 import { Game, ScanResult, Settings, UpdateInfo } from '../../shared/types';
 import { child, parseVdf, str, VdfNode } from '../util/vdf';
@@ -191,14 +192,18 @@ async function fetchOwned(apiKey: string, steamId: string): Promise<OwnedRespons
   const url =
     'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?' +
     new URLSearchParams({
+      key: apiKey,
       steamid: steamId,
       include_appinfo: '1',
       include_played_free_games: '1',
       format: 'json'
     });
-  // Key in a header, not the URL, so it never shows up in logs or error messages
-  const res = await fetch(url, { headers: { 'x-webapi-key': apiKey } });
-  if (!res.ok) throw new Error(`Steam Web API respondeu ${res.status}`);
+  // The public Web API only reads the key from the address (a header gives 401). The address is
+  // never logged or shown, and the log file masks "key=" anyway.
+  const res = await fetch(url);
+  if (res.status === 401 || res.status === 403)
+    throw new Error('A Steam recusou a Web API key. Confirma-a em steamcommunity.com/dev/apikey e volta a colá-la em Contas.');
+  if (!res.ok) throw new Error(tr('Steam Web API respondeu {status}', { status: res.status }));
   return (await res.json()) as OwnedResponse;
 }
 
@@ -249,7 +254,7 @@ export async function scanSteam(settings: Settings): Promise<ScanResult> {
         }
       }
     } catch (e) {
-      notes.push(`Não consegui obter a biblioteca completa: ${(e as Error).message}`);
+      notes.push(tr('Não consegui obter a biblioteca completa: {error}', { error: tr((e as Error).message) }));
     }
   } else {
     notes.push('Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.');

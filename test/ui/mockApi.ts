@@ -20,6 +20,7 @@ export function sampleGames(): Game[] {
       playtimeMinutes: 3100,
       sizeBytes: 40e9,
       updateAction: { kind: 'url', url: 'steam://nav/downloads' },
+      uninstallAction: { kind: 'url', url: 'steam://uninstall/1203220' },
       update: { status: 'available', remainingBytes: 1527232, updateOnLaunch: true },
       lastPlayed: '2026-12-01T10:00:00Z'
     }),

@@ -2,11 +2,12 @@ import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Game, PLATFORM_LABELS } from '../../shared/types';
+import { locale, t } from '../../shared/i18n';
 import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons';
 import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
-export type RunKind = 'launch' | 'install' | 'folder';
+export type RunKind = 'launch' | 'install' | 'folder' | 'verify' | 'uninstall';
 
 export interface TileProps {
   game: Game;
@@ -39,12 +40,13 @@ export function hue(t: string): number {
 
 export function formatHours(min?: number): string | null {
   if (!min) return null;
-  return min < 60 ? `${min} min` : `${(min / 60).toFixed(min < 600 ? 1 : 0)} h`;
+  const h = min / 60;
+  return min < 60 ? `${min} min` : `${h.toLocaleString(locale(), { maximumFractionDigits: min < 600 ? 1 : 0, minimumFractionDigits: min < 600 ? 1 : 0 })} h`;
 }
 
 export function formatSize(b?: number): string | null {
   if (!b) return null;
-  return b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`;
+  return b > 1e9 ? `${(b / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`;
 }
 
 export function Cover({ game, className }: { game: Game; className?: string }) {
@@ -108,15 +110,16 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
     const top = below + height < window.innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
     setPos({ left, top });
   }, [anchor]);
-  const item = (label: string, fn: () => void) => (
+  const item = (label: string, fn: () => void, className?: string) => (
     <button
+      className={className}
       onClick={(e) => {
         e.stopPropagation();
         fn();
         close();
       }}
     >
-      {label}
+      {t(label)}
     </button>
   );
   return createPortal(
@@ -132,7 +135,9 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
+      {game.installed && game.verifyAction && item('Verificar ficheiros', () => onRun('verify'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
+      {game.installed && game.uninstallAction && item('Desinstalar…', () => onRun('uninstall'), 'danger')}
     </div>,
     document.body
   );
@@ -153,12 +158,12 @@ export function GameTile(props: TileProps) {
   };
   const closeMenu = () => setMenuAnchor(null);
   const primary = () => onRun(game.installed ? 'launch' : 'install');
-  const meta = [PLATFORM_LABELS[game.platform], formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
+  const meta = [t(PLATFORM_LABELS[game.platform]), formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)]
     .filter(Boolean)
     .join(' · ');
 
   if (view === 'card') {
-    const detail = [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || 'Instalado';
+    const detail = [formatHours(game.playtimeMinutes), formatSize(game.sizeBytes)].filter(Boolean).join(' · ') || t('Instalado');
     return (
       <div
         className={`card ${game.installed ? '' : 'not-installed'} ${menu ? 'menu-open' : ''}`}
@@ -175,7 +180,7 @@ export function GameTile(props: TileProps) {
           <Cover game={game} />
           <button
             className={`card-fav ${favorite ? 'on' : ''}`}
-            title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+            title={t(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos')}
             aria-pressed={favorite}
             onClick={stop(onToggleFavorite)}
             onDoubleClick={(e) => e.stopPropagation()}
@@ -183,12 +188,12 @@ export function GameTile(props: TileProps) {
             <StarIcon filled={favorite} width={16} height={16} />
           </button>
           <div className="card-badges">
-            <span className={`card-badge ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
-            {pending && <span className="card-badge upd"><UpdateIcon width={12} height={12} /> Atualização</span>}
+            <span className={`card-badge ${game.platform}`}>{t(PLATFORM_LABELS[game.platform])}</span>
+            {pending && <span className="card-badge upd"><UpdateIcon width={12} height={12} /> {t('Atualização')}</span>}
           </div>
           <button
             className={`card-play ${game.installed ? 'btn-play' : 'btn-install'}`}
-            title={game.installed ? 'Jogar' : 'Instalar'}
+            title={t(game.installed ? 'Jogar' : 'Instalar')}
             onClick={stop(primary)}
             onDoubleClick={(e) => e.stopPropagation()}
             disabled={!(game.installed ? game.launch : game.install)}
@@ -197,17 +202,17 @@ export function GameTile(props: TileProps) {
           </button>
         </div>
         <div className="card-info">
-          <button className="card-more" title="Mais opções" onClick={toggleMenu} onDoubleClick={(e) => e.stopPropagation()}>
+          <button className="card-more" title={t('Mais opções')} onClick={toggleMenu} onDoubleClick={(e) => e.stopPropagation()}>
             <MoreIcon width={16} height={16} />
           </button>
           <div className="card-title">{game.title}</div>
-          <div className="card-sub">{(game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform]}</div>
+          <div className="card-sub">{t((game.genres ?? [])[0] ?? PLATFORM_LABELS[game.platform])}</div>
           {game.installed ? (
             <div className="card-detail">{detail}</div>
           ) : (
             <button
               className="card-detail card-install"
-              title="Abrir a instalação"
+              title={t('Abrir a instalação')}
               onClick={stop(primary)}
               onDoubleClick={(e) => e.stopPropagation()}
               disabled={!game.install}
@@ -229,16 +234,16 @@ export function GameTile(props: TileProps) {
           <div className="title">{game.title}</div>
           <div className="muted small">{meta}</div>
         </div>
-        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar'}</span>
-        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={stop(onToggleFavorite)}>
+        <span className={`status ${pending ? 'upd' : game.installed ? 'on' : ''}`}>{t(pending ? 'Atualização' : game.installed ? 'Instalado' : 'Por instalar')}</span>
+        <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={t(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos')} onClick={stop(onToggleFavorite)}>
           <StarIcon filled={favorite} />
         </button>
         <button className={game.installed ? 'btn-play' : 'btn-install'} onClick={stop(primary)} disabled={!(game.installed ? game.launch : game.install)}>
           {game.installed ? <PlayIcon width={16} /> : <DownloadIcon width={16} />}
-          {game.installed ? 'Jogar' : 'Instalar'}
+          {t(game.installed ? 'Jogar' : 'Instalar')}
         </button>
         <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
-          <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
+          <button className="icon-btn" title={t('Mais opções')} onClick={toggleMenu}>
             <MoreIcon />
           </button>
           {menu && <TileMenu {...props} anchor={menu} close={closeMenu} />}
@@ -261,10 +266,10 @@ export function GameTile(props: TileProps) {
     >
       <div className="tile-art">
         <Cover game={game} />
-        {favorite && <span className="tile-fav" title="Favorito"><StarIcon filled width={16} height={16} /></span>}
-        {!game.installed && <span className="tile-dl" title="Não instalado"><DownloadIcon width={16} height={16} /></span>}
-        {pending && <span className="tile-upd" title="Atualização disponível"><UpdateIcon width={13} height={13} /> Atualização</span>}
-        <span className={`tile-platform ${game.platform}`}>{PLATFORM_LABELS[game.platform]}</span>
+        {favorite && <span className="tile-fav" title={t('Favorito')}><StarIcon filled width={16} height={16} /></span>}
+        {!game.installed && <span className="tile-dl" title={t('Não instalado')}><DownloadIcon width={16} height={16} /></span>}
+        {pending && <span className="tile-upd" title={t('Atualização disponível')}><UpdateIcon width={13} height={13} /> {t('Atualização')}</span>}
+        <span className={`tile-platform ${game.platform}`}>{t(PLATFORM_LABELS[game.platform])}</span>
         <div className="tile-overlay">
           <div className="tile-title">{game.title}</div>
           <div className="tile-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -272,15 +277,15 @@ export function GameTile(props: TileProps) {
             {game.installed ? (
               <button className="btn-play" onClick={primary} disabled={!game.launch}>
                 <PlayIcon width={15} />
-                Jogar
+                {t('Jogar')}
               </button>
             ) : (
               <span className="grow" />
             )}
-            <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} onClick={onToggleFavorite}>
+            <button className={`icon-btn ${favorite ? 'fav-on' : ''}`} title={t(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos')} onClick={onToggleFavorite}>
               <StarIcon filled={favorite} width={18} height={18} />
             </button>
-            <button className="icon-btn" title="Mais opções" onClick={toggleMenu}>
+            <button className="icon-btn" title={t('Mais opções')} onClick={toggleMenu}>
               <MoreIcon />
             </button>
           </div>
@@ -290,7 +295,7 @@ export function GameTile(props: TileProps) {
       {view === 'grid' && (
         <div className="tile-caption">
           <div className="title">{game.title}</div>
-          <div className="muted small">{game.installed ? meta : `Por instalar · ${PLATFORM_LABELS[game.platform]}`}</div>
+          <div className="muted small">{game.installed ? meta : t('Por instalar · {platform}', { platform: t(PLATFORM_LABELS[game.platform]) })}</div>
         </div>
       )}
     </div>

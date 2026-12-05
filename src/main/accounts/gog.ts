@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import { Game } from '../../shared/types';
 import { gogFromProducts, GogProduct } from '../scanners/gog';
 import { openLoginWindow } from './loginWindow';
@@ -76,7 +77,7 @@ export async function loginGog(): Promise<Token> {
     url: LOGIN_URL,
     // In-memory session: no cookies or passwords from the login page are kept on disk
     partition: 'gog-login',
-    title: 'Entrar no GOG',
+    title: tr('Entrar no GOG'),
     capture: (url) => {
       // Google refuses logins inside app windows: hand over to the real browser instead
       if (url.startsWith('https://accounts.google.com/')) throw new Error(GOOGLE_IN_WINDOW);
@@ -104,7 +105,7 @@ export async function fetchGogLibrary(): Promise<Game[] | undefined> {
   if (!t) return undefined;
   const res = await fetch('https://embed.gog.com/user/data/games', { headers: { Authorization: `Bearer ${t.accessToken}` } });
   if (res.status === 401) throw new Error('A sessão do GOG expirou. Volta a ligar a conta em Contas.');
-  if (!res.ok) throw new Error(`GOG respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('GOG respondeu {status}', { status: res.status }));
   const ids = ((await res.json()) as { owned?: number[] }).owned ?? [];
 
   const products: GogProduct[] = [];

@@ -1,4 +1,4 @@
-# Game Hub 1.0.1
+# Game Hub 1.0.2
 
 O Game Hub junta numa só biblioteca os jogos de todas as plataformas que tens no PC: **Steam, Epic Games, GOG, Xbox / Microsoft Store, EA app, Ubisoft Connect, Battle.net, Hytale** e jogos que adicionas à mão. Mostra os que tens instalados e, nas contas ligadas, os que tens mas ainda não instalaste. Cada jogo tem **Jogar** ou **Instalar**, que abre o launcher certo.
 
@@ -10,13 +10,13 @@ Requisitos: Windows 10/11 de 64 bits.
 
 ## Instalar
 
-1. Corre **Game-Hub-Setup-1.0.1.exe**.
+1. Corre **Game-Hub-Setup-1.0.2.exe** e escolhe a língua (**Português** ou **English**). A app abre nessa língua; podes mudá-la depois em **Definições › Idioma / Language**.
 2. Se aparecer "O Windows protegeu o seu PC" (SmartScreen), carrega em **Mais informações** → **Executar mesmo assim**. Aparece porque o instalador ainda não tem assinatura digital.
 3. Escolhe a pasta (por omissão `%LOCALAPPDATA%\Programs\Game Hub`; só para o teu utilizador, não precisa de administrador) e carrega em **Instalar**. No fim o Game Hub abre sozinho.
 4. Ficam atalhos **Game Hub** no ambiente de trabalho e no menu Iniciar.
 
-Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.1.exe`:
-`FFB364F2F51FB56294550CE652D1EB43C25A688FFA53EB1CC421D40EEF062BB4` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.1.exe`).
+Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.2.exe`:
+`CBE9B73514A3369753980ACDB0C2ADC28A7F59A1E0DF1F4B194740A1C4694F29` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.2.exe`).
 
 ## Atualizar para uma versão nova
 
@@ -51,7 +51,7 @@ Corre o instalador da versão nova (`Game-Hub-Setup-<versão>.exe`) por cima. Su
 
 ### Atualizações
 - **Steam**: mostra atualizações disponíveis ou em pausa e o tamanho. "Atualizar agora" (por jogo) e "Atualizar tudo agora" põem o jogo em prioridade alta; a Steam fecha e volta a abrir e começa a transferir.
-- **Epic**: compara a versão instalada com a mais recente da tua conta (precisa da conta Epic ligada).
+- **Epic**: compara a versão instalada com a mais recente da tua conta (precisa da conta Epic ligada). O tempo de jogo da Epic também vem da conta Epic ligada.
 - **Battle.net**: compara a versão instalada com o serviço público da Blizzard.
 - **EA app, Ubisoft Connect, Xbox, Hytale**: "Automáticas no launcher" — esses launchers atualizam sozinhos.
 
@@ -60,7 +60,7 @@ Ligar uma conta mostra também os jogos que tens mas não instalaste. **O primei
 
 | Plataforma | Como ligar |
 |---|---|
-| **Steam** | **Entrar no navegador** (login na Steam) e depois colas a tua **Web API key** grátis (steamcommunity.com/dev/apikey; domínio `localhost`). Os detalhes de jogo do teu perfil têm de estar públicos. |
+| **Steam** | **Recomendado: Ligar com Web API key.** Crias uma key grátis em steamcommunity.com/dev/apikey (domínio `localhost`) e colas-a; o SteamID é lido da Steam instalada neste PC, sem login. Só se a app não encontrar a conta da Steam no PC é que pede para **entrar no navegador** (login oficial da Steam) para saber o SteamID. Os detalhes de jogo do teu perfil têm de estar públicos. |
 | **Epic Games** | **Entrar no navegador**; no fim a página mostra um texto com `authorizationCode`: copia-o e cola na app. |
 | **GOG** | **Entrar** abre a página oficial do GOG numa janela da app (escreves tu os teus dados). Com "Continuar com Google" a app passa para o navegador: no fim a página fica em branco, carrega **Ctrl+L** e **Ctrl+C** e a app apanha o endereço sozinha. |
 | **Xbox / Microsoft Store** | **Entrar** abre a página da Microsoft numa janela da app. |
@@ -69,6 +69,7 @@ Ligar uma conta mostra também os jogos que tens mas não instalaste. **O primei
 **Desligar** apaga do PC tudo sobre essa plataforma: o acesso, os favoritos e ocultos dela, a cache de capas/géneros e os seus jogos na biblioteca (na Steam também a key e o SteamID; na Epic termina também a sessão no servidor da Epic).
 
 ### Definições
+- **Idioma / Language**: Português ou English.
 - **Ficar na área de notificação** (junto ao relógio) ao minimizar ou fechar; para sair de vez, "Sair" no ícone.
 - **Plataformas**: liga ou desliga cada uma na biblioteca.
 - **Adicionar jogo à mão**: nome, o `.exe` (escolhido sempre com **Escolher…**) e capa (endereço de imagem ou **Escolher foto…** do PC; a app guarda uma cópia).

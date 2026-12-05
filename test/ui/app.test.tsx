@@ -39,7 +39,17 @@ describe('Início', () => {
     await renderApp();
     expect(document.querySelector('.hero')).not.toBeNull();
     expect(cards().length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Por instalar').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('GOG · Por Instalar').length).toBeGreaterThan(0);
+  });
+  it('has one "not installed" row per platform, and titles in title case', async () => {
+    await renderApp();
+    const heads = [...document.querySelectorAll('.row-section h2')].map((h) => h.textContent);
+    expect(heads).toContain('Epic Games · Por Instalar');
+    expect(heads).toContain('GOG · Por Instalar');
+    expect(heads).not.toContain('Steam · Por Instalar'); // every Steam game here is installed
+    expect(heads).toContain('Mais Jogados');
+    const epic = [...document.querySelectorAll('.row-section')].find((s) => s.querySelector('h2')?.textContent === 'Epic Games · Por Instalar')!;
+    expect([...epic.querySelectorAll('.card-title')].map((c) => c.textContent)).toEqual(['Alan Wake']);
   });
 
   it('toggles a favourite from the star on a card', async () => {
@@ -113,7 +123,7 @@ describe('Biblioteca', () => {
     const drawer = document.querySelector('.filter-drawer') as HTMLElement;
     expect(drawer).not.toBeNull();
     fireEvent.click(within(drawer).getByText('Estado'));
-    pickOption('Por instalar');
+    pickOption('Por Instalar');
     expect(libTitles().sort()).toEqual(['Alan Wake', 'The Witcher 3']);
     fireEvent.click(within(drawer).getByText('Limpar'));
     expect(libTitles()).toHaveLength(5);
@@ -258,17 +268,22 @@ describe('Contas e Definições', () => {
     expect(mock.settings().linkedPlatforms).toEqual([]);
   });
 
-  it('Steam works like Epic: browser sign-in, then paste the key', async () => {
+  it('Steam links with the Web API key first; browser sign-in only when no SteamID is found', async () => {
     mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
-    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
-    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    fireEvent.click(within(steamRow).getByText('Ligar com Web API key'));
     const box = await within(steamRow).findByPlaceholderText('Cola aqui a tua Web API key');
+    expect(mock.api.steamSignIn).not.toHaveBeenCalled(); // no browser by default
     expect((box as HTMLInputElement).type).toBe('password');
     fireEvent.change(box, { target: { value: 'KEY123' } });
+    // No Steam account on this (mock) PC: the browser is offered only to learn the SteamID
+    expect((within(steamRow).getByText('Concluir') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    await waitFor(() => expect((within(steamRow).getByText('Concluir') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(steamRow).getByText('Concluir'));
     await waitFor(() =>
       expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: 'KEY123', steamId: '76561197960287930' }))
@@ -301,12 +316,41 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(mock.api.disconnectAccount).toHaveBeenCalledWith('epic'));
   });
 
-  it('turns on "minimize to tray" in the settings', async () => {
+  it('keeps running next to the clock by default, and can be turned off', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
-    fireEvent.click(await screen.findByText(/Ficar na área de notificação/));
+    const box = (await screen.findByText(/continuar a correr na área de notificação/)).previousElementSibling as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
     fireEvent.click(screen.getByText('Guardar e atualizar'));
-    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(true));
+    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(false));
+  });
+
+  it('uninstalls an installed game only after confirming', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    const tile = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Enshrouded'))!;
+    fireEvent.click(within(tile).getByTitle('Mais opções'));
+    const menu = document.body.querySelector(':scope > .menu') as HTMLElement;
+    const item = [...menu.querySelectorAll('button')].find((b) => /Desinstalar/.test(b.textContent ?? ''))!;
+    const uninstall = { kind: 'url', url: 'steam://uninstall/1203220' };
+    (window.confirm as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce(false);
+    fireEvent.click(item);
+    expect(mock.api.run).not.toHaveBeenCalledWith(uninstall);
+    // Not offered for games that aren't installed
+    const notInstalled = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.querySelector('.tile-dl'))!;
+    fireEvent.click(within(notInstalled).getByTitle('Mais opções'));
+    const menu2 = document.body.querySelector(':scope > .menu') as HTMLElement;
+    expect([...menu2.querySelectorAll('button')].some((b) => /Desinstalar/.test(b.textContent ?? ''))).toBe(false);
+  });
+
+  it('uninstalls from the details after confirming', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    const tile = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Enshrouded'))!;
+    fireEvent.click(tile);
+    fireEvent.click(await screen.findByText('Desinstalar…'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'steam://uninstall/1203220' }));
   });
 
   it('adds a manual game in the settings and saves', async () => {
@@ -348,5 +392,25 @@ describe('Capa de um jogo manual', () => {
     await waitFor(() => expect(mock.api.pickImage).toHaveBeenCalled());
     expect(await screen.findByDisplayValue('Foto escolhida do PC')).toBeTruthy();
     expect(document.querySelector('.cover-preview')?.getAttribute('src')).toBe('ghimg://custom/abc.png');
+  });
+});
+
+describe('Idioma', () => {
+  it('shows the app in English when that language is chosen', async () => {
+    mock = installMockApi(undefined, { language: 'en' });
+    render(<App />);
+    await screen.findAllByText('Enshrouded');
+    expect(within(rail()).getByTitle('Library')).toBeTruthy();
+    expect(within(rail()).getByTitle('Settings')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Search your library')).toBeTruthy();
+  });
+
+  it('switches to English in the settings', async () => {
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByText('English'));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.settings().language).toBe('en'));
+    await waitFor(() => expect(within(rail()).getByTitle('Library')).toBeTruthy());
   });
 });

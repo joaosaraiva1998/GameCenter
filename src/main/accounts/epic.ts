@@ -1,3 +1,4 @@
+import { t as tr } from '../../shared/i18n';
 import { Game } from '../../shared/types';
 import { epicGameFromCatalog, CatalogItem } from '../scanners/epic';
 import { openLoginWindow } from './loginWindow';
@@ -70,7 +71,7 @@ export async function loginEpic(): Promise<Token> {
     url: LOGIN_URL,
     // In-memory session: no cookies or passwords from the login page are kept on disk
     partition: 'epic-login',
-    title: 'Entrar na Epic Games',
+    title: tr('Entrar na Epic Games'),
     capture: async (url, win) => {
       if (!url.startsWith('https://www.epicgames.com/id/api/redirect')) return undefined;
       const text: string = await win.webContents.executeJavaScript('document.body.innerText');
@@ -102,7 +103,7 @@ interface LibraryRecord {
 async function getJson<T>(url: string, token: string): Promise<T> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new Error('A sessão da Epic expirou. Volta a ligar a conta em Contas.');
-  if (!res.ok) throw new Error(`Epic respondeu ${res.status}`);
+  if (!res.ok) throw new Error(tr('Epic respondeu {status}', { status: res.status }));
   return (await res.json()) as T;
 }
 
@@ -166,4 +167,15 @@ export async function fetchEpicLatestVersions(): Promise<Map<string, string> | u
   if (!t) return undefined;
   const assets = await getJson<{ appName: string; buildVersion: string }[]>(ASSETS, t.accessToken);
   return new Map(assets.map((a) => [a.appName, a.buildVersion]));
+}
+
+/** Minutes played per appName, from the Epic account (what the launcher shows in the library). */
+export async function fetchEpicPlaytime(): Promise<Map<string, number> | undefined> {
+  const t = await validToken();
+  if (!t) return undefined;
+  const list = await getJson<{ artifactId: string; totalTime: number }[]>(
+    `https://library-service.live.use1a.on.epicgames.com/library/api/public/playtime/account/${encodeURIComponent(t.accountId)}/all`,
+    t.accessToken
+  );
+  return new Map(list.filter((p) => p.artifactId && p.totalTime > 0).map((p) => [p.artifactId, Math.round(p.totalTime / 60)]));
 }

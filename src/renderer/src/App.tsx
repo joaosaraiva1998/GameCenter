@@ -12,17 +12,18 @@ import { FilterPanel } from './FilterPanel';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
 import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
 import { LogoWordmark } from './Logo';
+import { getLang, locale, setLang, t, tn } from '../../shared/i18n';
 
 type View = 'home' | 'library' | 'updates';
 
-function timeAgo(t: number): string {
-  const min = Math.round((Date.now() - t) / 60000);
-  if (min < 60) return min <= 1 ? 'agora mesmo' : `há ${min} min`;
+function timeAgo(when: number): string {
+  const min = Math.round((Date.now() - when) / 60000);
+  if (min < 60) return min <= 1 ? t('agora mesmo') : t('há {n} min', { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `há ${h} h`;
+  if (h < 24) return t('há {n} h', { n: h });
   const d = Math.round(h / 24);
-  if (d < 30) return d === 1 ? 'ontem' : `há ${d} dias`;
-  return new Date(t).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+  if (d < 30) return d === 1 ? t('ontem') : t('há {n} dias', { n: d });
+  return new Date(when).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 }
 const FILTERS_KEY = 'gc.filters';
 
@@ -43,10 +44,10 @@ function Row({ title, games, onMore, render }: { title: string; games: Game[]; o
       <div className="row-head">
         <h2>{title}</h2>
         <span className="muted small">{games.length}</span>
-        {onMore && <button className="link" onClick={onMore}>Ver todos</button>}
+        {onMore && <button className="link" onClick={onMore}>{t('Ver todos')}</button>}
         <div className="row-nav">
-          <button className="icon-btn" onClick={() => scroll(-1)} aria-label="Anterior">‹</button>
-          <button className="icon-btn" onClick={() => scroll(1)} aria-label="Seguinte">›</button>
+          <button className="icon-btn" onClick={() => scroll(-1)} aria-label={t('Anterior')}>‹</button>
+          <button className="icon-btn" onClick={() => scroll(1)} aria-label={t('Seguinte')}>›</button>
         </div>
       </div>
       <div className="row-scroll" ref={ref}>
@@ -59,6 +60,8 @@ function Row({ title, games, onMore, render }: { title: string; games: Game[]; o
 export function App() {
   const [lib, setLib] = useState<LibrarySnapshot>({ scannedAt: null, results: [] });
   const [settings, setSettings] = useState<Settings | null>(null);
+  // Every text below is read in the chosen language
+  setLang(settings?.language);
   const [scanning, setScanning] = useState(false);
   const [view, setView] = useState<View>('home');
   const [filters, setFilters] = useState<Filters>(loadFilters);
@@ -100,8 +103,8 @@ export function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   const allGames = useMemo(() => lib.results.flatMap((r) => r.games), [lib]);
@@ -133,27 +136,57 @@ export function App() {
     const adding = !set.has(g.id);
     adding ? set.add(g.id) : set.delete(g.id);
     updateSettings({ ...settings, [key]: [...set] });
-    if (key === 'favorites') setToast(adding ? `${g.title} adicionado aos favoritos` : `${g.title} removido dos favoritos`);
-    else setToast(adding ? `${g.title} ocultado` : `${g.title} voltou à biblioteca`);
+    if (key === 'favorites') setToast(t(adding ? '{title} adicionado aos favoritos' : '{title} removido dos favoritos', { title: g.title }));
+    else setToast(t(adding ? '{title} ocultado' : '{title} voltou à biblioteca', { title: g.title }));
   };
 
   /** Starts pending Steam updates now (one game or all); Steam restarts to pick it up. */
   const steamUpdateNow = async (g?: Game) => {
-    const what = g ? `"${g.title}" começa` : 'Os jogos da Steam com atualização pendente começam';
-    if (!window.confirm(`${what} a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?`)) return;
-    setToast('A reiniciar a Steam para começar a atualização…');
+    const ask = g
+      ? t('"{title}" começa a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?', { title: g.title })
+      : t('Os jogos da Steam com atualização pendente começam a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?');
+    if (!window.confirm(ask)) return;
+    setToast(t('A reiniciar a Steam para começar a atualização…'));
     const r = await window.gameCenter.steamKeepUpdated(g ? [g.platformGameId] : undefined);
     setToast(
       !r.ok
-        ? r.error ?? 'Não consegui iniciar a atualização na Steam.'
+        ? t(r.error ?? 'Não consegui iniciar a atualização na Steam.')
         : r.changed
-          ? `${g ? g.title : `${r.changed} jogos`}: a atualizar. A Steam está a reabrir.`
-          : 'Não há atualizações da Steam por iniciar.'
+          ? t('{what}: a atualizar. A Steam está a reabrir.', { what: g ? g.title : tn(r.changed, '1 jogo', '{n} jogos') })
+          : t('Não há atualizações da Steam por iniciar.')
     );
+  };
+
+  /** Uninstalling can't be undone: always ask first, then hand over to the platform's own uninstaller. */
+  const uninstall = async (g: Game) => {
+    if (!g.uninstallAction) return setToast(t('Esta ação não está disponível para este jogo.'));
+    const where =
+      g.platform === 'steam'
+        ? t('A Steam vai pedir para confirmares.')
+        : g.platform === 'epic'
+          ? t('Abro o jogo no launcher da Epic: desinstala lá, no menu ⋯ do jogo.')
+          : g.platform === 'xbox'
+            ? t('Abro as Aplicações do Windows: procura o jogo e escolhe Desinstalar.')
+            : t('Abro o desinstalador do jogo.');
+    if (!window.confirm(t('Desinstalar {title}? Os ficheiros do jogo são apagados deste PC (os jogos guardados na nuvem não). {where}', { title: g.title, where }))) return;
+    const r = await window.gameCenter.run(g.uninstallAction);
+    setToast(r.ok ? t('A abrir a desinstalação de {title}…', { title: g.title }) : t('Erro: {error}', { error: t(r.error ?? '') }));
+    // The library picks up the change on the next refresh
+    if (r.ok) setTimeout(() => void rescan(), 60_000);
+  };
+
+  /** Where to finish the check in launchers that cannot be told which game to verify. */
+  const VERIFY_HINT: Partial<Record<Game['platform'], string>> = {
+    gog: 'No GOG Galaxy: Gerir instalação > Verificar/Reparar em {title}.',
+    ea: 'Na app EA: em {title}, ⋯ > Reparar.',
+    ubisoft: 'No Ubisoft Connect: {title} > Propriedades > Verificar ficheiros.',
+    battlenet: 'No Battle.net: {title} > ⚙ > Analisar e reparar.',
+    xbox: 'Nas Definições: {title} > Opções avançadas > Reparar.'
   };
 
   const run = async (g: Game, which: RunKind | DetailAction) => {
     if (which === 'update' && g.platform === 'steam' && hasPendingUpdate(g)) return steamUpdateNow(g);
+    if (which === 'uninstall') return uninstall(g);
     const action =
       which === 'folder'
         ? g.installPath
@@ -164,7 +197,7 @@ export function App() {
           : which === 'verify'
             ? g.verifyAction
             : g[which];
-    if (!action) return setToast('Esta ação não está disponível para este jogo.');
+    if (!action) return setToast(t('Esta ação não está disponível para este jogo.'));
     let r = await window.gameCenter.run(action);
     if (!r.ok && which === 'launch' && g.launchFallback) r = await window.gameCenter.run(g.launchFallback);
     if (r.ok && which === 'launch' && settings) {
@@ -172,10 +205,19 @@ export function App() {
     }
     setToast(
       r.ok
-        ? `${
-            which === 'install' ? 'A abrir' : which === 'folder' ? 'A abrir a pasta de' : which === 'update' ? 'A abrir a atualização de' : which === 'verify' ? 'A verificar' : 'A iniciar'
-          } ${g.title}…`
-        : `Erro: ${r.error}`
+        ? t(
+            which === 'install'
+              ? 'A abrir {title}…'
+              : which === 'folder'
+                ? 'A abrir a pasta de {title}…'
+                : which === 'update'
+                  ? 'A abrir a atualização de {title}…'
+                  : which === 'verify'
+                    ? VERIFY_HINT[g.platform] ?? 'A verificar {title}…'
+                    : 'A iniciar {title}…',
+            { title: g.title }
+          )
+        : t('Erro: {error}', { error: t(r.error ?? '') })
     );
   };
 
@@ -210,40 +252,40 @@ export function App() {
   };
 
   const byPlaytime = (a: Game, b: Game) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || a.title.localeCompare(b.title);
-  const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title, 'pt');
+  const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title, locale());
   const favGames = visibleGames.filter((g) => fav.has(g.id)).sort(byTitle);
   const installed = visibleGames.filter((g) => g.installed);
   const mostPlayed = installed.filter((g) => g.playtimeMinutes).sort(byPlaytime);
   const notInstalled = visibleGames.filter((g) => !g.installed).sort(byTitle);
   const nFilters = activeFilterCount(filters);
   const notes = lib.results.flatMap((r) =>
-    [...(r.notes ?? []), ...(r.error ? [`Erro: ${r.error}`] : [])].map((n) => ({ platform: r.platform, text: n }))
+    [...(r.notes ?? []).map((n) => t(n)), ...(r.error ? [t('Erro: {error}', { error: t(r.error) })] : [])].map((n) => ({ platform: r.platform, text: n }))
   );
 
   return (
     <div className="shell">
       <nav className={`rail ${railOpen ? 'open' : ''}`}>
-        <button className="rail-top" onClick={() => setRailOpen((v) => !v)} title={railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral'}>
+        <button className="rail-top" onClick={() => setRailOpen((v) => !v)} title={t(railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral')}>
           <LogoWordmark />
         </button>
-        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Início">
-          <HomeIcon /> <span>Início</span>
+        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title={t('Início')}>
+          <HomeIcon /> <span>{t('Início')}</span>
         </button>
-        <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title="Biblioteca">
-          <LibraryIcon /> <span>Biblioteca</span>
+        <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title={t('Biblioteca')}>
+          <LibraryIcon /> <span>{t('Biblioteca')}</span>
           <em className="rail-count">{visibleGames.length}</em>
         </button>
-        <button className={view === 'updates' ? 'active' : ''} onClick={() => setView('updates')} title="Atualizações">
-          <UpdateIcon /> <span>Atualizações</span>
+        <button className={view === 'updates' ? 'active' : ''} onClick={() => setView('updates')} title={t('Atualizações')}>
+          <UpdateIcon /> <span>{t('Atualizações')}</span>
           {pendingUpdates.length > 0 && <b className="rail-badge">{pendingUpdates.length}</b>}
           {pendingUpdates.length > 0 && <em className="rail-count">{pendingUpdates.length}</em>}
         </button>
         {recent.length > 0 && (
           <div className="rail-recent">
-            <div className="rail-section">Jogados recentemente</div>
+            <div className="rail-section">{t('Jogados Recentemente')}</div>
             <div className="recent-list">
               {recent.map((g) => (
-                <button key={g.id} className="recent-item" title={`${g.title} · duplo clique para jogar`} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
+                <button key={g.id} className="recent-item" title={t('{title} · duplo clique para jogar', { title: g.title })} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
                   <Cover game={g} className="recent-cover" />
                   <span className="recent-text">
                     <span className="recent-title">{g.title}</span>
@@ -255,14 +297,14 @@ export function App() {
           </div>
         )}
         <div className="rail-spacer" />
-        <button onClick={rescan} disabled={scanning} title="Atualizar biblioteca" className={scanning ? 'spinning' : ''}>
-          <RefreshIcon /> <span>{scanning ? 'A atualizar…' : 'Atualizar'}</span>
+        <button onClick={rescan} disabled={scanning} title={t('Atualizar biblioteca')} className={scanning ? 'spinning' : ''}>
+          <RefreshIcon /> <span>{scanning ? t('A atualizar…') : getLang() === 'en' ? 'Refresh' : 'Atualizar'}</span>
         </button>
-        <button onClick={() => setDialog('accounts')} title="Contas">
-          <AccountsIcon /> <span>Contas</span>
+        <button onClick={() => setDialog('accounts')} title={t('Contas')}>
+          <AccountsIcon /> <span>{t('Contas')}</span>
         </button>
-        <button onClick={() => setDialog('settings')} title="Definições">
-          <SettingsIcon /> <span>Definições</span>
+        <button onClick={() => setDialog('settings')} title={t('Definições')}>
+          <SettingsIcon /> <span>{t('Definições')}</span>
         </button>
       </nav>
 
@@ -271,7 +313,7 @@ export function App() {
           <div className="search">
             <SearchIcon width={18} />
             <input
-              placeholder="Pesquisar na tua biblioteca"
+              placeholder={t('Pesquisar na tua biblioteca')}
               value={filters.query}
               onChange={(e) => {
                 setFilters({ ...filters, query: e.target.value });
@@ -281,9 +323,11 @@ export function App() {
           </div>
           {view === 'library' && (
             <div className="topbar-stats muted small">
-              {installed.length} instalados · {visibleGames.length - installed.length} por instalar
+              {t('{a} instalados · {b} por instalar', { a: installed.length, b: visibleGames.length - installed.length })}
               {lib.scannedAt && !scanning && (
-                <span className="stats-time"> · atualizado às {new Date(lib.scannedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="stats-time">
+                  {t(' · atualizado às {time}', { time: new Date(lib.scannedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}
+                </span>
               )}
             </div>
           )}
@@ -298,7 +342,7 @@ export function App() {
               onLaunch={(g) => run(g, 'launch')}
               onOpenSteamDownloads={async () => {
                 await window.gameCenter.run({ kind: 'url', url: 'steam://nav/downloads' });
-                setToast('A abrir as transferências da Steam…');
+                setToast(t('A abrir as transferências da Steam…'));
               }}
               onSteamKeepUpdated={() => steamUpdateNow()}
             />
@@ -307,28 +351,38 @@ export function App() {
               {featured ? (
                 <Hero game={featured} favorite={fav.has(featured.id)} onRun={(w) => run(featured, w)} onToggleFavorite={() => toggleIn('favorites', featured)} />
               ) : (
-                <div className="empty">{scanning ? 'A procurar jogos nas tuas plataformas…' : 'Ainda não encontrei jogos. Liga as tuas contas em Contas ou adiciona jogos nas Definições.'}</div>
+                <div className="empty">
+                  {t(scanning ? 'A procurar jogos nas tuas plataformas…' : 'Ainda não encontrei jogos. Liga as tuas contas em Contas ou adiciona jogos nas Definições.')}
+                </div>
               )}
               <div className="rows">
                 {pendingUpdates.length > 0 && (
                   <button className="update-banner" onClick={() => setView('updates')}>
-                    <UpdateIcon width={18} /> {pendingUpdates.length === 1 ? '1 jogo tem' : `${pendingUpdates.length} jogos têm`} atualizações por instalar
-                    <span className="link">Ver atualizações</span>
+                    <UpdateIcon width={18} /> {tn(pendingUpdates.length, '1 jogo tem atualizações por instalar', '{n} jogos têm atualizações por instalar')}
+                    <span className="link">{t('Ver atualizações')}</span>
                   </button>
                 )}
-                <Row title="Favoritos" games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title="Mais jogados" games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title="Instalados" games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title="Por instalar" games={notInstalled} onMore={() => openLibrary({ status: 'notInstalled', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title={t('Favoritos')} games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title={t('Mais Jogados')} games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title={t('Instalados')} games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g, 'card')} />
+                {(Object.keys(PLATFORM_LABELS) as PlatformId[]).map((p) => (
+                  <Row
+                    key={p}
+                    title={t('{platform} · Por Instalar', { platform: t(PLATFORM_LABELS[p]) })}
+                    games={notInstalled.filter((g) => g.platform === p)}
+                    onMore={() => openLibrary({ status: 'notInstalled', platforms: [p] })}
+                    render={(g) => tile(g, 'card')}
+                  />
+                ))}
                 {favGames.length === 0 && visibleGames.length > 0 && (
-                  <p className="hint muted small">Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.</p>
+                  <p className="hint muted small">{t('Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.')}</p>
                 )}
               </div>
             </>
           ) : (
             <div className="library">
               <div className="library-head">
-                <h1>Biblioteca</h1>
+                <h1>{t('Biblioteca')}</h1>
               </div>
               <FilterPanel
                 filters={filters}
@@ -347,9 +401,9 @@ export function App() {
                   ))}
               {filtered.length === 0 ? (
                 <div className="empty">
-                  Nenhum jogo corresponde aos filtros.{' '}
+                  {t('Nenhum jogo corresponde aos filtros.')}{' '}
                   <button className="link" onClick={() => setFilters({ ...DEFAULT_FILTERS, view: filters.view, sort: filters.sort })}>
-                    Limpar filtros
+                    {t('Limpar filtros')}
                   </button>
                 </div>
               ) : (

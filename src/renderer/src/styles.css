@@ -6,6 +6,7 @@
   --border: #2c3038;
   --text: #f2f3f5;
   --muted: #9aa0ab;
+  --logo: #7a8b4a; /* army green of the logo */
   --accent: #1fa34a;
   --accent-hi: #27c25a;
   --accent-glow: rgba(39, 194, 90, 0.35);
@@ -47,7 +48,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .rail-top svg { flex: none; filter: drop-shadow(0 0 10px var(--accent-glow)); transition: transform .15s; }
 .rail-top:hover svg { transform: scale(1.06); }
 .wordmark { display: flex; flex-direction: column; line-height: 1.05; letter-spacing: 1px; font-weight: 700; font-size: 17px; white-space: nowrap; padding-left: 8px; }
-.wordmark { color: #0b0c0e; -webkit-text-stroke: 2.6px #4dff85; paint-order: stroke fill; filter: drop-shadow(0 1px 0 #000); }
+.wordmark { color: #0b0c0e; -webkit-text-stroke: 2.6px var(--logo); paint-order: stroke fill; filter: drop-shadow(0 1px 0 #000); }
 .wordmark b { font-size: 24px; font-weight: 800; color: #0b0c0e; }
 .wordmark .indent { padding-left: 14px; }
 .wordmark i { font-style: normal; opacity: 0; transition: opacity .15s; padding: 0 3px 2px 0; }
@@ -450,3 +451,9 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .xbox-played { margin-top: 6px; align-items: flex-start; gap: 8px; }
 /* Wide pictures (logos) in tall boxes: whole and centred on a dark background, not cropped */
 img.fit { object-fit: contain !important; object-position: center !important; background: #0b0d12; }
+.missing-info { margin-top: 18px; padding-top: 12px; border-top: 1px solid #23262d; color: var(--muted); font-size: 12.5px; }
+.missing-info h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+.missing-info ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+/* Uninstall: same look as the other entries, red so it isn't clicked by mistake */
+.menu button.danger, .btn-ghost.danger { color: #ff7b7b; }
+.menu button.danger:hover, .btn-ghost.danger:hover { background: #ff5c5c22; color: #ff9a9a; }

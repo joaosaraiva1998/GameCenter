@@ -2,8 +2,8 @@ import { Game, PlatformId } from '../../shared/types';
 import { hasPendingUpdate } from './updates';
 
 export type StatusFilter = 'all' | 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'hidden';
-export type PlaytimeFilter = 'any' | 'never' | 'lt10' | '10to50' | 'gt50';
-export type SizeFilter = 'any' | 'lt10' | '10to50' | 'gt50';
+export type PlaytimeFilter = 'any' | 'never' | 'lt10' | '10to50' | 'gt50' | 'gt100' | 'gt500' | 'gt1000';
+export type SizeFilter = 'any' | 'lt10' | '10to50' | 'gt50' | 'gt100';
 export type SortKey = 'az' | 'za' | 'playtime' | 'size' | 'platform' | 'installedFirst';
 export type ViewMode = 'grid' | 'compact' | 'list';
 
@@ -56,14 +56,21 @@ function matchPlaytime(g: Game, p: PlaytimeFilter): boolean {
       return h >= 10 && h <= 50;
     case 'gt50':
       return h > 50;
+    case 'gt100':
+      return h > 100;
+    case 'gt500':
+      return h > 500;
+    case 'gt1000':
+      return h > 1000;
   }
 }
 
 function matchSize(g: Game, s: SizeFilter): boolean {
   if (s === 'any') return true;
-  const gb = (g.sizeBytes ?? 0) / GB;
   if (!g.sizeBytes) return false;
-  return s === 'lt10' ? gb < 10 : s === '10to50' ? gb >= 10 && gb <= 50 : gb > 50;
+  // Same rounding as the size shown on the card (99,96 GB shows, and counts, as 100,0 GB, so it is in "Mais de 100 GB")
+  const gb = Math.round(g.sizeBytes / (GB / 10)) / 10;
+  return s === 'lt10' ? gb < 10 : s === '10to50' ? gb >= 10 && gb <= 50 : s === 'gt100' ? gb >= 100 : gb > 50;
 }
 
 function normalize(t: string): string {

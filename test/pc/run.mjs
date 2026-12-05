@@ -4,7 +4,7 @@
 // 2. Starts Game Hub from the built files (out/) through test/pc/isolate.cjs.
 // 3. Runs test/pc/smoke.mjs against it, then closes it and deletes the temp folder.
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,10 @@ if (!existsSync(path.join(root, 'out', 'main', 'index.js'))) {
 const tmp = mkdtempSync(path.join(tmpdir(), 'gamehub-test-'));
 const data = path.join(tmp, 'Game Center');
 mkdirSync(data);
-const real = path.join(process.env.APPDATA ?? '', 'Game Center');
+// Copy from whichever data folder the installed app uses now (the newest one)
+const newest = (d) => Math.max(0, ...['settings.json', 'library.json'].map((f) => (existsSync(path.join(d, f)) ? statSync(path.join(d, f)).mtimeMs : 0)));
+const real = ['Game Hub', 'Game Center'].map((n) => path.join(process.env.APPDATA ?? '', n)).sort((a, b) => newest(b) - newest(a))[0];
+console.log(`Test copy made from ${real}`);
 for (const f of ['library.json', 'settings.json', 'metadata.json']) {
   if (existsSync(path.join(real, f))) copyFileSync(path.join(real, f), path.join(data, f));
 }

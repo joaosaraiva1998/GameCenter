@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ManualGame, PLATFORM_LABELS, PlatformId, ScanResult, Settings } from '../../shared/types';
+import { t, tn } from '../../shared/i18n';
 
 interface Props {
   settings: Settings;
@@ -21,13 +22,13 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
   }, []);
 
   const status = (p: PlatformId) => {
-    if (s.disabledPlatforms.includes(p)) return 'Desligado';
+    if (s.disabledPlatforms.includes(p)) return t('Desligado');
     const r = results.find((x) => x.platform === p);
     if (!r) return '—';
-    if (!r.ok) return `Erro: ${r.error}`;
-    if (p === 'manual') return r.games.length ? `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}` : 'Nenhum jogo adicionado';
-    if (r.notFound) return 'Não encontrada neste PC';
-    return `${r.games.length} ${r.games.length === 1 ? 'jogo' : 'jogos'}`;
+    if (!r.ok) return t('Erro: {error}', { error: t(r.error ?? '') });
+    if (p === 'manual') return r.games.length ? tn(r.games.length, '1 jogo', '{n} jogos') : t('Nenhum jogo adicionado');
+    if (r.notFound) return t('Não encontrada neste PC');
+    return tn(r.games.length, '1 jogo', '{n} jogos');
   };
 
   const togglePlatform = (p: PlatformId) =>
@@ -58,77 +59,90 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog">
-        <h2>Definições</h2>
+        <h2>{t('Definições')}</h2>
 
-        <h3>Janela</h3>
+        <h3>Idioma / Language</h3>
+        <div className="segmented lang-pick">
+          {(
+            [
+              ['pt', 'Português'],
+              ['en', 'English']
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} className={(s.language ?? 'pt') === k ? 'on' : ''} onClick={() => setS({ ...s, language: k })}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <h3>{t('Janela')}</h3>
         <label className="row">
-          <input type="checkbox" checked={!!s.minimizeToTray} onChange={(e) => setS({ ...s, minimizeToTray: e.target.checked })} />
-          <span className="grow">Ficar na área de notificação (junto ao relógio) ao minimizar ou fechar</span>
+          <input type="checkbox" checked={s.minimizeToTray !== false} onChange={(e) => setS({ ...s, minimizeToTray: e.target.checked })} />
+          <span className="grow">{t('Ao fechar a janela, continuar a correr na área de notificação (junto ao relógio)')}</span>
         </label>
-        <p className="muted small">Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.</p>
+        <p className="muted small">{t('Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.')}</p>
 
-        <h3>Plataformas</h3>
+        <h3>{t('Plataformas')}</h3>
         <div className="platform-list">
           {ALL.map((p) => (
             <label key={p} className="row">
               <input type="checkbox" checked={!s.disabledPlatforms.includes(p)} onChange={() => togglePlatform(p)} />
               <span className={`dot ${p}`} />
-              <span className="grow">{PLATFORM_LABELS[p]}</span>
+              <span className="grow">{t(PLATFORM_LABELS[p])}</span>
               <span className="muted small">{status(p)}</span>
             </label>
           ))}
         </div>
 
-        <h3>Adicionar jogo à mão</h3>
+        <h3>{t('Adicionar jogo à mão')}</h3>
         <div className="manual-form">
-          <input placeholder="Nome" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input placeholder={t('Nome')} value={title} onChange={(e) => setTitle(e.target.value)} />
           <div className="row">
             {/* Chosen in the file dialog only: the app runs just the programs you pick there */}
-            <input className="grow" placeholder="Escolhe o .exe do jogo" value={exe} readOnly onClick={pick} />
-            <button className="secondary" onClick={pick}>Escolher…</button>
+            <input className="grow" placeholder={t('Escolhe o .exe do jogo')} value={exe} readOnly onClick={pick} />
+            <button className="secondary" onClick={pick}>{t('Escolher…')}</button>
           </div>
           <div className="row">
             <input
               className="grow"
-              placeholder="Capa (opcional): endereço ou foto"
-              value={cover.startsWith('ghimg://') ? 'Foto escolhida do PC' : cover}
+              placeholder={t('Capa (opcional): endereço ou foto')}
+              value={cover.startsWith('ghimg://') ? t('Foto escolhida do PC') : cover}
               readOnly={cover.startsWith('ghimg://')}
               onChange={(e) => setCover(e.target.value)}
             />
             {cover.startsWith('ghimg://') ? (
-              <button className="secondary" onClick={() => setCover('')}>Remover</button>
+              <button className="secondary" onClick={() => setCover('')}>{t('Remover')}</button>
             ) : (
-              <button className="secondary" onClick={async () => setCover((await window.gameCenter.pickImage()) ?? cover)}>Escolher foto…</button>
+              <button className="secondary" onClick={async () => setCover((await window.gameCenter.pickImage()) ?? cover)}>{t('Escolher foto…')}</button>
             )}
           </div>
           {cover && <img className="cover-preview" src={cover} alt="" />}
-          <button className="secondary" onClick={addManual} disabled={!title.trim() || !exe.trim()}>Adicionar</button>
+          <button className="secondary" onClick={addManual} disabled={!title.trim() || !exe.trim()}>{t('Adicionar')}</button>
         </div>
         {s.manualGames.length > 0 && (
           <ul className="manual-list">
             {s.manualGames.map((g) => (
               <li key={g.id} className="row">
                 <span className="grow">{g.title}<br /><span className="muted small">{g.exePath}</span></span>
-                <button className="ghost" onClick={() => setS({ ...s, manualGames: s.manualGames.filter((x) => x.id !== g.id) })}>Remover</button>
+                <button className="ghost" onClick={() => setS({ ...s, manualGames: s.manualGames.filter((x) => x.id !== g.id) })}>{t('Remover')}</button>
               </li>
             ))}
           </ul>
         )}
 
-        <h3>Registos de erros</h3>
+        <h3>{t('Registos de Erros')}</h3>
         <p className="muted small">
-          A app guarda os erros num ficheiro neste PC, para ajudar a perceber problemas. Não leva palavras-passe, códigos
-          nem chaves, e não é enviado para lado nenhum.
+          {t('A app guarda os erros num ficheiro neste PC, para ajudar a perceber problemas. Não leva palavras-passe, códigos nem chaves, e não é enviado para lado nenhum.')}
         </p>
         <div className="row">
           <code className="grow log-path" title={logPath}>{logPath}</code>
-          <button className="secondary" onClick={() => window.gameCenter.openLogs()}>Abrir pasta</button>
+          <button className="secondary" onClick={() => window.gameCenter.openLogs()}>{t('Abrir pasta')}</button>
         </div>
 
         <div className="dialog-actions">
           <span className="app-version muted small">Game Hub v{window.gameCenter.version}</span>
-          <button className="ghost" onClick={onClose}>Cancelar</button>
-          <button className="primary" onClick={() => onSave(s)}>Guardar e atualizar</button>
+          <button className="ghost" onClick={onClose}>{t('Cancelar')}</button>
+          <button className="primary" onClick={() => onSave(s)}>{t('Guardar e atualizar')}</button>
         </div>
       </div>
     </div>
