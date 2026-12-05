@@ -342,8 +342,6 @@ export const EN: Record<string, string> = {
   "Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.": "Sign in with each platform's account to see your whole library: installed games, the ones you own but haven't installed, and playtime.",
   "Ligadas pelo PC (alternativa)": "Linked through this PC (alternative)",
   "Forma secundária, para quando não entras com a conta acima. Pelo launcher falta informação: em geral só vejo os jogos instalados, sem os que tens por instalar nem o tempo de jogo. Confirmas tu antes de ligar; não leio palavras-passe nem tokens, e nada sai do teu PC.": "A secondary way, for when you don't sign in above. Through the launcher some information is missing: usually I only see installed games, without the ones you own but haven't installed or playtime. You confirm before linking; I don't read passwords or tokens, and nothing leaves your PC.",
-  "conta Epic": "Epic account",
-  "conta GOG n.º …{id}": "GOG account no. …{id}",
   "A EA, a Ubisoft e a Battle.net não têm uma forma oficial de outras apps lerem a biblioteca. Uso a mesma ligação que apps como o Playnite: funciona, mas pode deixar de funcionar se elas a mudarem.": "EA, Ubisoft and Battle.net have no official way for other apps to read your library. I use the same connection as apps like Playnite: it works, but it may stop working if they change it.",
   "Aqui ligas os launchers instalados neste PC, com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Nada sai do teu PC. Para veres também os jogos por instalar da EA, Ubisoft e Battle.net, entra na conta acima.": "Here you link the launchers installed on this PC, with the account you signed into them with: you confirm before linking, and I show the installed games. Nothing leaves your PC. To also see the EA, Ubisoft and Battle.net games you haven't installed, sign in to the account above.",
   "A sessão da {name} expirou. Volta a entrar em Contas.": "Your {name} session expired. Sign in again in Accounts.",
@@ -355,5 +353,7 @@ export const EN: Record<string, string> = {
   "A EA não devolveu a biblioteca ({error})": "EA didn't return the library ({error})",
   "A Battle.net não devolveu a biblioteca.": "Battle.net didn't return the library.",
   "Não consegui ler a sessão da Ubisoft. Tenta outra vez.": "I couldn't read the Ubisoft session. Try again.",
-  "Esta plataforma só entra numa janela da app.": "This platform only signs in in an app window."
+  "Esta plataforma só entra numa janela da app.": "This platform only signs in in an app window.",
+  "conta {platform}": "{platform} account",
+  "conta {platform} n.º …{id}": "{platform} account no. …{id}"
 };

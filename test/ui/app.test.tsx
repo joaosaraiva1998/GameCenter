@@ -530,3 +530,12 @@ describe('Idioma', () => {
     await waitFor(() => expect(within(rail()).getByTitle('Library')).toBeTruthy());
   });
 });
+
+describe('Nome da conta do launcher', () => {
+  it('is translated for every platform', async () => {
+    const { accountLabel } = await import('../../src/renderer/src/AccountsDialog');
+    expect(accountLabel('conta EA n.º …5659')).toMatch(/EA/);
+    expect(accountLabel('conta Hytale')).toMatch(/Hytale/);
+    expect(accountLabel('j***@gmail.com')).toBe('j***@gmail.com');
+  });
+});
