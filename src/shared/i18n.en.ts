@@ -323,5 +323,7 @@ export const EN: Record<string, string> = {
   "Cola a tua Web API key (é grátis):": "Paste your Web API key (it's free):",
   "Não encontrei a conta Steam deste PC. Entra no navegador só para eu saber o teu SteamID:": "I couldn't find this PC's Steam account. Sign in in the browser just so I learn your SteamID:",
   "Usar outra conta (entrar no navegador)": "Use another account (sign in in the browser)",
-  "Ligar com Web API key": "Link with Web API key"
+  "Ligar com Web API key": "Link with Web API key",
+  "{platform} · Instalados": "{platform} · Installed",
+  "Escolhe as linhas que aparecem no Início. As linhas sem jogos ficam escondidas.": "Choose the rows shown on Home. Rows with no games stay hidden."
 };

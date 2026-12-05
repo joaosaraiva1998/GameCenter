@@ -123,6 +123,11 @@ export interface Settings {
   favorites: string[];
   hidden: string[];
   disabledPlatforms: PlatformId[];
+  /**
+   * Início rows the user turned off in Definições: 'favorites', 'mostPlayed', 'installed',
+   * '<platform>:installed' and '<platform>:notInstalled'. Everything else is shown.
+   */
+  homeHidden?: string[];
   /** Games started from Game Hub: game id → ISO date */
   lastPlayed?: Record<string, string>;
 }

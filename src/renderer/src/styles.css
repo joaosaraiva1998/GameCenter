@@ -457,3 +457,9 @@ img.fit { object-fit: contain !important; object-position: center !important; ba
 /* Uninstall: same look as the other entries, red so it isn't clicked by mistake */
 .menu button.danger, .btn-ghost.danger { color: #ff7b7b; }
 .menu button.danger:hover, .btn-ghost.danger:hover { background: #ff5c5c22; color: #ff9a9a; }
+
+/* Definições › Início: which rows the home page shows */
+.home-rows-grid { display: grid; grid-template-columns: 1fr 96px 96px; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.home-rows-grid > span:nth-child(2), .home-rows-grid > span:nth-child(3) { text-align: center; }
+.home-rows-grid input { justify-self: center; }
+.home-rows-grid .row { gap: 8px; }

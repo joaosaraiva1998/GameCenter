@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ManualGame, PLATFORM_LABELS, PlatformId, ScanResult, Settings } from '../../shared/types';
 import { t, tn } from '../../shared/i18n';
+import { ALL_HOME_ROWS, homeRowTitle } from './homeRows';
 
 interface Props {
   settings: Settings;
@@ -30,6 +31,10 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
     if (r.notFound) return t('Não encontrada neste PC');
     return tn(r.games.length, '1 jogo', '{n} jogos');
   };
+
+  const homeHidden = s.homeHidden ?? [];
+  const toggleHomeRow = (id: string) =>
+    setS({ ...s, homeHidden: homeHidden.includes(id) ? homeHidden.filter((x) => x !== id) : [...homeHidden, id] });
 
   const togglePlatform = (p: PlatformId) =>
     setS({
@@ -81,6 +86,38 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           <span className="grow">{t('Ao fechar a janela, continuar a correr na área de notificação (junto ao relógio)')}</span>
         </label>
         <p className="muted small">{t('Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.')}</p>
+
+        <h3>{t('Início')}</h3>
+        <p className="muted small">{t('Escolhe as linhas que aparecem no Início. As linhas sem jogos ficam escondidas.')}</p>
+        <div className="home-rows">
+          {ALL_HOME_ROWS.filter((r) => !r.platform).map((r) => (
+            <label key={r.id} className="row">
+              <input type="checkbox" checked={!homeHidden.includes(r.id)} onChange={() => toggleHomeRow(r.id)} />
+              <span className="grow">{homeRowTitle(r)}</span>
+            </label>
+          ))}
+          <div className="home-rows-grid">
+            <span />
+            <span className="muted small">{t('Instalados')}</span>
+            <span className="muted small">{t('Por Instalar')}</span>
+            {ALL.map((p) => (
+              <Fragment key={p}>
+                <span className="row">
+                  <span className={`dot ${p}`} /> {t(PLATFORM_LABELS[p])}
+                </span>
+                {(['installed', 'notInstalled'] as const).map((k) => (
+                  <input
+                    key={k}
+                    type="checkbox"
+                    aria-label={homeRowTitle({ id: `${p}:${k}`, kind: k, platform: p })}
+                    checked={!homeHidden.includes(`${p}:${k}`)}
+                    onChange={() => toggleHomeRow(`${p}:${k}`)}
+                  />
+                ))}
+              </Fragment>
+            ))}
+          </div>
+        </div>
 
         <h3>{t('Plataformas')}</h3>
         <div className="platform-list">

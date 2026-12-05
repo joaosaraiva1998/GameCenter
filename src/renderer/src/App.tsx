@@ -12,6 +12,7 @@ import { FilterPanel } from './FilterPanel';
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
 import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
 import { LogoWordmark } from './Logo';
+import { homeRows, homeRowTitle } from './homeRows';
 import { getLang, locale, setLang, t, tn } from '../../shared/i18n';
 
 type View = 'home' | 'library' | 'updates';
@@ -362,18 +363,26 @@ export function App() {
                     <span className="link">{t('Ver atualizações')}</span>
                   </button>
                 )}
-                <Row title={t('Favoritos')} games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title={t('Mais Jogados')} games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title={t('Instalados')} games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g, 'card')} />
-                {(Object.keys(PLATFORM_LABELS) as PlatformId[]).map((p) => (
-                  <Row
-                    key={p}
-                    title={t('{platform} · Por Instalar', { platform: t(PLATFORM_LABELS[p]) })}
-                    games={notInstalled.filter((g) => g.platform === p)}
-                    onMore={() => openLibrary({ status: 'notInstalled', platforms: [p] })}
-                    render={(g) => tile(g, 'card')}
-                  />
-                ))}
+                {homeRows(settings?.homeHidden).map((r) => {
+                  const p = r.platform;
+                  const games =
+                    r.id === 'favorites'
+                      ? favGames
+                      : r.id === 'mostPlayed'
+                        ? mostPlayed
+                        : r.id === 'installed'
+                          ? [...installed].sort(byTitle)
+                          : r.kind === 'installed'
+                            ? installed.filter((g) => g.platform === p).sort(byTitle)
+                            : notInstalled.filter((g) => g.platform === p);
+                  const more: Partial<Filters> =
+                    r.id === 'favorites'
+                      ? { status: 'favorites', platforms: [] }
+                      : r.id === 'mostPlayed'
+                        ? { status: 'installed', sort: 'playtime', platforms: [] }
+                        : { status: r.kind === 'notInstalled' ? 'notInstalled' : 'installed', platforms: p ? [p] : [] };
+                  return <Row key={r.id} title={homeRowTitle(r)} games={games} onMore={() => openLibrary(more)} render={(g) => tile(g, 'card')} />;
+                })}
                 {favGames.length === 0 && visibleGames.length > 0 && (
                   <p className="hint muted small">{t('Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.')}</p>
                 )}
