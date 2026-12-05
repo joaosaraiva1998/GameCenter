@@ -18,7 +18,7 @@ describe('EA, Ubisoft and Battle.net accounts', () => {
     ]);
     expect(g).toHaveLength(1);
     expect(g[0]).toMatchObject({ id: 'ea:Origin.OFR.50.0002694', title: 'Battlefield™ 2042', installed: false });
-    expect(g[0].install).toEqual({ kind: 'url', url: 'origin2://game/download?offerIds=Origin.OFR.50.0002694' });
+    expect(g[0].install).toEqual({ kind: 'url', url: 'origin2://game/launch?offerIds=Origin.OFR.50.0002694&autoDownload=1' });
   });
 
   it('Ubisoft: reads the website session and keeps only owned games', () => {
