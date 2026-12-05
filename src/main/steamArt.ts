@@ -25,7 +25,19 @@ const cacheDir = async () => {
  * Finds a local art file. Newer clients use librarycache/<appid>/<hash>/<file>,
  * older ones librarycache/<appid>_<file> or librarycache/<appid>/<file>.
  */
+// The covers are asked for again on every screen: remember where each one is for a few minutes
+const found = new Map<string, { file: string | undefined; at: number }>();
+
 export async function findSteamArt(appId: string, kind: ArtKind, dir?: string): Promise<string | undefined> {
+  const k = `${dir ?? ''}|${appId}|${kind}`;
+  const hit = found.get(k);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.file;
+  const file = await lookArt(appId, kind, dir);
+  found.set(k, { file, at: Date.now() });
+  return file;
+}
+
+async function lookArt(appId: string, kind: ArtKind, dir?: string): Promise<string | undefined> {
   const base = dir ?? (await cacheDir());
   if (!base || !/^\d+$/.test(appId)) return undefined;
   const names = FILES[kind];

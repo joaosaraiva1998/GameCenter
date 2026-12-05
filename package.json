@@ -25,13 +25,13 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "sql.js": "^1.17.0"
   },
   "productName": "Game Hub",
@@ -44,7 +44,11 @@
     },
     "files": [
       "out/**",
-      "package.json"
+      "package.json",
+      "!node_modules/sql.js/**",
+      "node_modules/sql.js/package.json",
+      "node_modules/sql.js/dist/sql-wasm.js",
+      "node_modules/sql.js/dist/sql-wasm.wasm"
     ],
     "asarUnpack": [
       "node_modules/sql.js/dist/*.wasm"
@@ -78,6 +82,10 @@
       ],
       "displayLanguageSelector": true,
       "language": "2070"
-    }
+    },
+    "electronLanguages": [
+      "pt-PT",
+      "en-US"
+    ]
   }
 }

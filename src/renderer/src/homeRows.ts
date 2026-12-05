@@ -1,4 +1,5 @@
-import { PLATFORM_LABELS, PlatformId } from '../../shared/types';
+import { Game, PLATFORM_LABELS, PlatformId } from '../../shared/types';
+import type { Filters } from './filters';
 import { t } from '../../shared/i18n';
 
 /** One row of Início; the user can turn each one off in Definições › Início. */
@@ -48,4 +49,32 @@ export function moveHomeRow(order: string[] | undefined, id: string, by: -1 | 1)
 export function homeRowTitle(r: HomeRow): string {
   if (!r.platform) return t(r.kind === 'favorites' ? 'Favoritos' : r.kind === 'mostPlayed' ? 'Mais Jogados' : 'Instalados');
   return t(r.kind === 'installed' ? '{platform} · Instalados' : '{platform} · Por Instalar', { platform: t(PLATFORM_LABELS[r.platform]) });
+}
+
+const byPlaytime = (a: Game, b: Game) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || a.title.localeCompare(b.title);
+
+/**
+ * The games of every Início row, worked out in one pass over the library (each list sorted
+ * once), plus the Biblioteca filters its "Ver todos" opens.
+ */
+export function homeRowGames(
+  rows: HomeRow[],
+  games: Game[],
+  favorites: Set<string>,
+  compare: (a: Game, b: Game) => number
+): { row: HomeRow; games: Game[]; more: Partial<Filters> }[] {
+  const sorted = [...games].sort(compare);
+  const installed = sorted.filter((g) => g.installed);
+  const byPlatform = new Map<string, Game[]>();
+  for (const g of sorted) {
+    const k = `${g.platform}:${g.installed ? 'installed' : 'notInstalled'}`;
+    byPlatform.set(k, [...(byPlatform.get(k) ?? []), g]);
+  }
+  return rows.map((row) => {
+    if (row.kind === 'favorites') return { row, games: sorted.filter((g) => favorites.has(g.id)), more: { status: 'favorites', platforms: [] } };
+    if (row.kind === 'mostPlayed')
+      return { row, games: installed.filter((g) => g.playtimeMinutes).sort(byPlaytime), more: { status: 'installed', sort: 'playtime', platforms: [] } };
+    if (!row.platform) return { row, games: installed, more: { status: 'installed', platforms: [] } };
+    return { row, games: byPlatform.get(row.id) ?? [], more: { status: row.kind, platforms: [row.platform] } };
+  });
 }

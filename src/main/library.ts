@@ -190,6 +190,13 @@ let sizing = false;
 async function fillSizes(): Promise<void> {
   if (sizing) return;
   sizing = true;
+  let measured = 0;
+  const publish = async () => {
+    const now = latest;
+    if (!now) return;
+    await writeJson('library.json', now);
+    listeners.forEach((l) => l(now));
+  };
   try {
     const done = new Set<string>();
     for (;;) {
@@ -201,10 +208,11 @@ async function fillSizes(): Promise<void> {
       const bytes = await dirSize(g.installPath!);
       if (!bytes || !latest) continue;
       for (const r of latest.results) for (const x of r.games) if (x.id === g.id) x.sizeBytes = bytes;
-      await writeJson('library.json', latest);
-      const now = latest;
-      listeners.forEach((l) => l(now));
+      measured++;
+      // Save and refresh the window every few games, not after each one
+      if (measured % 5 === 0) await publish();
     }
+    if (measured % 5) await publish();
   } catch (e) {
     console.error('[tamanho]', e);
   } finally {

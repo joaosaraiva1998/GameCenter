@@ -30,14 +30,23 @@ function epicUrl(ns: string, item: string, app: string, action: 'launch' | 'inst
   return `com.epicgames.launcher://apps/${ns}%3A${item}%3A${app}?action=${action}&silent=true`;
 }
 
+/**
+ * Epic's covers come at 1200×1600 but show at about 180 px wide: ask its CDN for a 360×480
+ * copy (as the Epic store does), so they load faster and take far less memory.
+ */
+export function smallEpicCover(url: string | undefined): string | undefined {
+  if (!url || !/^https:\/\/cdn\d*\.epicgames\.com\//.test(url) || url.includes('?')) return url;
+  return `${url}?h=480&quality=medium&resize=1&w=360`;
+}
+
 function cover(images: CatalogItem['keyImages']): string | undefined {
   if (!images) return undefined;
   const pref = ['DieselGameBoxTall', 'OfferImageTall', 'DieselGameBox', 'Thumbnail'];
   for (const t of pref) {
     const img = images.find((i) => i.type === t);
-    if (img) return img.url;
+    if (img) return smallEpicCover(img.url);
   }
-  return images[0]?.url;
+  return smallEpicCover(images[0]?.url);
 }
 
 export function parseEpicManifest(json: string): Game | null {
@@ -244,7 +253,7 @@ export async function scanEpic(): Promise<ScanResult> {
     if (g.update && (await exists(pending))) g.update.status = 'available';
     await resolveGameExe(g);
     const cached = games.get(g.platformGameId);
-    games.set(g.platformGameId, { ...g, coverUrl: cached?.coverUrl ?? g.coverUrl });
+    games.set(g.platformGameId, { ...g, coverUrl: smallEpicCover(cached?.coverUrl ?? g.coverUrl) });
   }
 
   // Installs without a manifest: trust LauncherInstalled.dat if the folder still exists.

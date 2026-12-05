@@ -1,31 +1,21 @@
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Game, LibrarySnapshot, PLATFORM_LABELS, PlatformId, Settings } from '../../shared/types';
+import { Game, LibrarySnapshot, PlatformId, Settings } from '../../shared/types';
 import { SettingsDialog } from './SettingsDialog';
 import { AccountsDialog } from './AccountsDialog';
-import { Cover, GameTile, RunKind } from './GameTile';
+import { GameTile, RunKind } from './GameTile';
 import { Hero } from './Hero';
 import { GameDetails, DetailAction } from './GameDetails';
 import { UpdatesView } from './UpdatesView';
 import { hasPendingUpdate } from './updates';
 import { FilterPanel } from './FilterPanel';
-import { activeFilterCount, applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
-import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SearchIcon, SettingsIcon, UpdateIcon } from './icons';
-import { LogoWordmark } from './Logo';
-import { homeRows, homeRowTitle } from './homeRows';
-import { getLang, locale, setLang, t, tn } from '../../shared/i18n';
+import { applyFilters, DEFAULT_FILTERS, Filters, genreCounts, pickFeatured } from './filters';
+import { SearchIcon, UpdateIcon } from './icons';
+import { Sidebar, type View } from './Sidebar';
+import { homeRowGames, homeRows, homeRowTitle } from './homeRows';
+import { locale, setLang, t, tn } from '../../shared/i18n';
 
-type View = 'home' | 'library' | 'updates';
 
-function timeAgo(when: number): string {
-  const min = Math.round((Date.now() - when) / 60000);
-  if (min < 60) return min <= 1 ? t('agora mesmo') : t('há {n} min', { n: min });
-  const h = Math.round(min / 60);
-  if (h < 24) return t('há {n} h', { n: h });
-  const d = Math.round(h / 24);
-  if (d < 30) return d === 1 ? t('ontem') : t('há {n} dias', { n: d });
-  return new Date(when).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
-}
 const FILTERS_KEY = 'gc.filters';
 
 function loadFilters(): Filters {
@@ -114,6 +104,11 @@ export function App() {
   const visibleGames = useMemo(() => allGames.filter((g) => !hidden.has(g.id)), [allGames, hidden]);
   const filtered = useMemo(() => applyFilters(allGames, filters, fav, hidden), [allGames, filters, fav, hidden]);
   const featured = useMemo(() => pickFeatured(visibleGames, fav), [visibleGames, fav]);
+  // Início rows: only worked out again when the library, favourites or row choices change
+  const rowsData = useMemo(() => {
+    const collator = new Intl.Collator(locale());
+    return homeRowGames(homeRows(settings?.homeHidden, settings?.homeOrder), visibleGames, fav, (a, b) => collator.compare(a.title, b.title));
+  }, [visibleGames, fav, settings?.homeHidden, settings?.homeOrder, settings?.language]);
 
   const platformCounts = useMemo(() => {
     const c: Partial<Record<PlatformId, number>> = {};
@@ -252,62 +247,28 @@ export function App() {
     setView('library');
   };
 
-  const byPlaytime = (a: Game, b: Game) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || a.title.localeCompare(b.title);
-  const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title, locale());
-  const favGames = visibleGames.filter((g) => fav.has(g.id)).sort(byTitle);
   const installed = visibleGames.filter((g) => g.installed);
-  const mostPlayed = installed.filter((g) => g.playtimeMinutes).sort(byPlaytime);
-  const notInstalled = visibleGames.filter((g) => !g.installed).sort(byTitle);
-  const nFilters = activeFilterCount(filters);
+  const hasFavorites = visibleGames.some((g) => fav.has(g.id));
   const notes = lib.results.flatMap((r) =>
     [...(r.notes ?? []).map((n) => t(n)), ...(r.error ? [t('Erro: {error}', { error: t(r.error) })] : [])].map((n) => ({ platform: r.platform, text: n }))
   );
 
   return (
     <div className="shell">
-      <nav className={`rail ${railOpen ? 'open' : ''}`}>
-        <button className="rail-top" onClick={() => setRailOpen((v) => !v)} title={t(railOpen ? 'Encolher barra lateral' : 'Expandir barra lateral')}>
-          <LogoWordmark />
-        </button>
-        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title={t('Início')}>
-          <HomeIcon /> <span>{t('Início')}</span>
-        </button>
-        <button className={view === 'library' ? 'active' : ''} onClick={() => setView('library')} title={t('Biblioteca')}>
-          <LibraryIcon /> <span>{t('Biblioteca')}</span>
-          <em className="rail-count">{visibleGames.length}</em>
-        </button>
-        <button className={view === 'updates' ? 'active' : ''} onClick={() => setView('updates')} title={t('Atualizações')}>
-          <UpdateIcon /> <span>{t('Atualizações')}</span>
-          {pendingUpdates.length > 0 && <b className="rail-badge">{pendingUpdates.length}</b>}
-          {pendingUpdates.length > 0 && <em className="rail-count">{pendingUpdates.length}</em>}
-        </button>
-        {recent.length > 0 && (
-          <div className="rail-recent">
-            <div className="rail-section">{t('Jogados Recentemente')}</div>
-            <div className="recent-list">
-              {recent.map((g) => (
-                <button key={g.id} className="recent-item" title={t('{title} · duplo clique para jogar', { title: g.title })} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
-                  <Cover game={g} className="recent-cover" />
-                  <span className="recent-text">
-                    <span className="recent-title">{g.title}</span>
-                    <span className="recent-when">{timeAgo(playedAt(g))}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="rail-spacer" />
-        <button onClick={rescan} disabled={scanning} title={t('Atualizar biblioteca')} className={scanning ? 'spinning' : ''}>
-          <RefreshIcon /> <span>{scanning ? t('A atualizar…') : getLang() === 'en' ? 'Refresh' : 'Atualizar'}</span>
-        </button>
-        <button onClick={() => setDialog('accounts')} title={t('Contas')}>
-          <AccountsIcon /> <span>{t('Contas')}</span>
-        </button>
-        <button onClick={() => setDialog('settings')} title={t('Definições')}>
-          <SettingsIcon /> <span>{t('Definições')}</span>
-        </button>
-      </nav>
+      <Sidebar
+        open={railOpen}
+        onToggle={() => setRailOpen((v) => !v)}
+        view={view}
+        onView={setView}
+        libraryCount={visibleGames.length}
+        updatesCount={pendingUpdates.length}
+        recent={recent.map((g) => ({ game: g, playedAt: playedAt(g) }))}
+        onOpenGame={(g) => setDetailsId(g.id)}
+        onPlay={(g) => run(g, 'launch')}
+        scanning={scanning}
+        onRescan={rescan}
+        onDialog={setDialog}
+      />
 
       <div className={`main ${view === 'home' && featured ? 'over-hero' : ''}`}>
         <header className="topbar">
@@ -363,27 +324,10 @@ export function App() {
                     <span className="link">{t('Ver atualizações')}</span>
                   </button>
                 )}
-                {homeRows(settings?.homeHidden, settings?.homeOrder).map((r) => {
-                  const p = r.platform;
-                  const games =
-                    r.id === 'favorites'
-                      ? favGames
-                      : r.id === 'mostPlayed'
-                        ? mostPlayed
-                        : r.id === 'installed'
-                          ? [...installed].sort(byTitle)
-                          : r.kind === 'installed'
-                            ? installed.filter((g) => g.platform === p).sort(byTitle)
-                            : notInstalled.filter((g) => g.platform === p);
-                  const more: Partial<Filters> =
-                    r.id === 'favorites'
-                      ? { status: 'favorites', platforms: [] }
-                      : r.id === 'mostPlayed'
-                        ? { status: 'installed', sort: 'playtime', platforms: [] }
-                        : { status: r.kind === 'notInstalled' ? 'notInstalled' : 'installed', platforms: p ? [p] : [] };
-                  return <Row key={r.id} title={homeRowTitle(r)} games={games} onMore={() => openLibrary(more)} render={(g) => tile(g, 'card')} />;
-                })}
-                {favGames.length === 0 && visibleGames.length > 0 && (
+                {rowsData.map(({ row, games, more }) => (
+                  <Row key={row.id} title={homeRowTitle(row)} games={games} onMore={() => openLibrary(more)} render={(g) => tile(g, 'card')} />
+                ))}
+                {!hasFavorites && visibleGames.length > 0 && (
                   <p className="hint muted small">{t('Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.')}</p>
                 )}
               </div>
