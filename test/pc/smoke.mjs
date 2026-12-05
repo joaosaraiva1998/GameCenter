@@ -355,14 +355,14 @@ await actions();
 await ev(`__t.click(__t.byText('.rail > button', 'Contas'))`); await sleep(500);
 ok('Contas opens', await ev(`!!__t.q('.overlay')`));
 const rowText = (name) => ev(`__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === ${JSON.stringify(name)})?.innerText.replace(/\\n/g, ' / ') ?? null`);
-for (const name of ['Steam', 'Epic Games', 'GOG', 'Xbox / Microsoft Store', 'EA app', 'Ubisoft Connect', 'Battle.net', 'Outros launchers (ex.: Hytale)']) {
+for (const name of ['Steam', 'Epic Games', 'GOG', 'Xbox / Microsoft Store', 'EA app', 'Ubisoft Connect', 'Battle.net', 'Outros Launchers']) {
   const t = await rowText(name);
   ok(`Contas: row "${name}"`, !!t, t ?? 'missing');
 }
 // Launcher accounts (EA, Ubisoft, Battle.net, Hytale): Ligar → confirmation with the session found
 // on this PC (names only; emails masked) → nothing linked until "Ligar esta conta".
 const linkedNow = async () => JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`)).linkedPlatforms ?? [];
-const LAUNCHERS = [['EA app', 'ea'], ['Ubisoft Connect', 'ubisoft'], ['Battle.net', 'battlenet'], ['Outros launchers (ex.: Hytale)', 'other']];
+const LAUNCHERS = [['EA app', 'ea'], ['Ubisoft Connect', 'ubisoft'], ['Battle.net', 'battlenet'], ['Outros Launchers', 'other']];
 const rowSel = (name) => `__t.qa('.overlay .account').find((a) => a.querySelector('.account-name')?.textContent === ${JSON.stringify(name)})`;
 const launcherSeen = {};
 ok('Launchers: nothing linked at the start of the copy', (await linkedNow()).length === 0, JSON.stringify(await linkedNow()));

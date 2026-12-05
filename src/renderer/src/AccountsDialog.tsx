@@ -26,7 +26,7 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'ea', name: 'EA app' },
   { id: 'ubisoft', name: 'Ubisoft Connect' },
   { id: 'battlenet', name: 'Battle.net' },
-  { id: 'other', name: 'Outros launchers (ex.: Hytale)' }
+  { id: 'other', name: 'Outros Launchers' }
 ];
 
 /** Text for a platform without online login, from the last scan. */
@@ -372,7 +372,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
         <h3>{t('Ligadas pelo PC')}</h3>
         <p className="muted small">
-          {t('Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e Hytale) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.')}
+          {t('Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.')}
         </p>
         {LOCAL_ONLY.map((p) => {
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);
