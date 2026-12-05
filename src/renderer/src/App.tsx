@@ -157,8 +157,27 @@ export function App() {
     );
   };
 
+  /** Uninstalling can't be undone: always ask first, then hand over to the platform's own uninstaller. */
+  const uninstall = async (g: Game) => {
+    if (!g.uninstallAction) return setToast(t('Esta ação não está disponível para este jogo.'));
+    const where =
+      g.platform === 'steam'
+        ? t('A Steam vai pedir para confirmares.')
+        : g.platform === 'epic'
+          ? t('Abro o jogo no launcher da Epic: desinstala lá, no menu ⋯ do jogo.')
+          : g.platform === 'xbox'
+            ? t('Abro as Aplicações do Windows: procura o jogo e escolhe Desinstalar.')
+            : t('Abro o desinstalador do jogo.');
+    if (!window.confirm(t('Desinstalar {title}? Os ficheiros do jogo são apagados deste PC (os jogos guardados na nuvem não). {where}', { title: g.title, where }))) return;
+    const r = await window.gameCenter.run(g.uninstallAction);
+    setToast(r.ok ? t('A abrir a desinstalação de {title}…', { title: g.title }) : t('Erro: {error}', { error: t(r.error ?? '') }));
+    // The library picks up the change on the next refresh
+    if (r.ok) setTimeout(() => void rescan(), 60_000);
+  };
+
   const run = async (g: Game, which: RunKind | DetailAction) => {
     if (which === 'update' && g.platform === 'steam' && hasPendingUpdate(g)) return steamUpdateNow(g);
+    if (which === 'uninstall') return uninstall(g);
     const action =
       which === 'folder'
         ? g.installPath

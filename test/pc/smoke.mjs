@@ -340,13 +340,13 @@ if (await ev(`!!${trayBox}`)) {
   await ev(`${trayBox}.click(); true`); await sleep(150);
   await ev(`__t.click(__t.byText('.overlay button', 'Guardar'))`); await sleep(800);
   let st = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
-  ok('Definições: tray option saved', !!st.minimizeToTray === !tray0, `minimizeToTray=${!!st.minimizeToTray}`);
+  ok('Definições: tray option saved', (st.minimizeToTray !== false) === !tray0, `minimizeToTray=${st.minimizeToTray !== false}`);
   await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
   await ev(`__t.click(__t.byText('.rail > button', 'Definições'))`); await sleep(400);
   await ev(`${trayBox}.click(); true`); await sleep(150);
   await ev(`__t.click(__t.byText('.overlay button', 'Guardar'))`); await sleep(800);
   st = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
-  ok('Definições: tray option put back', !!st.minimizeToTray === tray0);
+  ok('Definições: tray option put back', (st.minimizeToTray !== false) === tray0);
   await wait(`!__t.byText('.rail > button', 'A atualizar')`, 120000);
 }
 

@@ -6,7 +6,7 @@ import { hasPendingUpdate, updateLabel } from './updates';
 import { missingInfo } from './missingInfo';
 import { locale, t } from '../../shared/i18n';
 
-export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify';
+export type DetailAction = 'launch' | 'install' | 'folder' | 'update' | 'verify' | 'uninstall';
 
 interface Props {
   game: Game;
@@ -125,6 +125,11 @@ export function GameDetails({ game, favorite, hidden, onClose, onRun, onToggleFa
             {game.installed && game.install && <button className="btn-ghost" onClick={() => onRun('install')}>{t('Abrir no launcher')}</button>}
             {game.verifyAction && <button className="btn-ghost" onClick={() => onRun('verify')}>{t('Verificar ficheiros')}</button>}
             <button className="btn-ghost" onClick={onToggleHidden}>{t(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo')}</button>
+            {game.installed && game.uninstallAction && (
+              <button className="btn-ghost danger" onClick={() => onRun('uninstall')}>
+                {t('Desinstalar…')}
+              </button>
+            )}
           </div>
           {game.installed && u?.status === 'unknown' && (
             <p className="muted small">

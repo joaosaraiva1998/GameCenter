@@ -301,12 +301,41 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(mock.api.disconnectAccount).toHaveBeenCalledWith('epic'));
   });
 
-  it('turns on "minimize to tray" in the settings', async () => {
+  it('keeps running next to the clock by default, and can be turned off', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Definições'));
-    fireEvent.click(await screen.findByText(/Ficar na área de notificação/));
+    const box = (await screen.findByText(/continuar a correr na área de notificação/)).previousElementSibling as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
     fireEvent.click(screen.getByText('Guardar e atualizar'));
-    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(true));
+    await waitFor(() => expect(mock.settings().minimizeToTray).toBe(false));
+  });
+
+  it('uninstalls an installed game only after confirming', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    const tile = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Enshrouded'))!;
+    fireEvent.click(within(tile).getByTitle('Mais opções'));
+    const menu = document.body.querySelector(':scope > .menu') as HTMLElement;
+    const item = [...menu.querySelectorAll('button')].find((b) => /Desinstalar/.test(b.textContent ?? ''))!;
+    const uninstall = { kind: 'url', url: 'steam://uninstall/1203220' };
+    (window.confirm as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce(false);
+    fireEvent.click(item);
+    expect(mock.api.run).not.toHaveBeenCalledWith(uninstall);
+    // Not offered for games that aren't installed
+    const notInstalled = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.querySelector('.tile-dl'))!;
+    fireEvent.click(within(notInstalled).getByTitle('Mais opções'));
+    const menu2 = document.body.querySelector(':scope > .menu') as HTMLElement;
+    expect([...menu2.querySelectorAll('button')].some((b) => /Desinstalar/.test(b.textContent ?? ''))).toBe(false);
+  });
+
+  it('uninstalls from the details after confirming', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    const tile = [...document.querySelectorAll<HTMLElement>('.grid .tile')].find((t) => t.textContent?.includes('Enshrouded'))!;
+    fireEvent.click(tile);
+    fireEvent.click(await screen.findByText('Desinstalar…'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'steam://uninstall/1203220' }));
   });
 
   it('adds a manual game in the settings and saves', async () => {

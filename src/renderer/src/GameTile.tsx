@@ -7,7 +7,7 @@ import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons'
 import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
-export type RunKind = 'launch' | 'install' | 'folder';
+export type RunKind = 'launch' | 'install' | 'folder' | 'uninstall';
 
 export interface TileProps {
   game: Game;
@@ -110,8 +110,9 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
     const top = below + height < window.innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
     setPos({ left, top });
   }, [anchor]);
-  const item = (label: string, fn: () => void) => (
+  const item = (label: string, fn: () => void, className?: string) => (
     <button
+      className={className}
       onClick={(e) => {
         e.stopPropagation();
         fn();
@@ -135,6 +136,7 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
+      {game.installed && game.uninstallAction && item('Desinstalar…', () => onRun('uninstall'), 'danger')}
     </div>,
     document.body
   );

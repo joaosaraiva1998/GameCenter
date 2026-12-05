@@ -2,7 +2,8 @@ import { app } from 'electron';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { LibrarySnapshot, LOCAL_PLATFORMS, PlatformId, ScanResult, Settings } from '../shared/types';
-import { resetRegistryCache } from './util/registry';
+import { readUninstallEntries, resetRegistryCache } from './util/registry';
+import { addUninstallActions } from './uninstall';
 import { scanSteam } from './scanners/steam';
 import { scanEpic } from './scanners/epic';
 import { scanGog } from './scanners/gog';
@@ -164,6 +165,7 @@ export function scanAll(): Promise<LibrarySnapshot> {
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
     }
     tidyXbox(results, !!settings.showXboxPlayed);
+    addUninstallActions(results, process.platform === 'win32' ? await readUninstallEntries().catch(() => []) : []);
     // One cache shared with a running enrich loop, so neither overwrites the other's changes
     const meta = liveMeta ?? (await readJson<MetaCache>('metadata.json', {}));
     liveMeta = meta;

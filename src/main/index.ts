@@ -15,6 +15,7 @@ import { LOCAL_PLATFORMS, PLATFORM_LABELS, PlatformId, Settings } from '../share
 import { forgetPlatform, getCachedLibrary, getSettings, saveSettings, scanAll } from './library';
 import { launcherAccount } from './accounts/launchers';
 import { isAllowedAction, keepPickedManualGames } from './actions';
+import { pickDataFolder } from './dataFolder';
 import { log, logFile, startLogging } from './log';
 import { isGogSuccessUrl } from './accounts/gog';
 import { accountsStatus, browserLoginUrl, connect, connectWithCode, disconnect, isAccountId, loginSteam } from './accounts';
@@ -86,9 +87,11 @@ async function runAction(a: unknown): Promise<{ ok: boolean; error?: string }> {
  * exists: connected accounts are encrypted with a key stored in the folder's
  * "Local State", so copying the files to a new folder would lose them.
  */
+let dataFolderReason = '';
 function keepGameCenterData(): void {
-  const legacy = path.join(app.getPath('appData'), 'Game Center');
-  if (existsSync(legacy)) app.setPath('userData', legacy);
+  const pick = pickDataFolder(app.getPath('appData'), app.getPath('userData'));
+  dataFolderReason = pick.reason;
+  if (pick.dir !== app.getPath('userData')) app.setPath('userData', pick.dir);
 }
 
 interface WindowState { width: number; height: number; x?: number; y?: number; maximized?: boolean }
@@ -173,13 +176,13 @@ function createWindow(): BrowserWindow {
   if (state.maximized) win.maximize();
   trackWindowState(win);
   attachTrayBehaviour(win);
-  void getSettings().then((s) => setupTray(win, !!s.minimizeToTray));
+  void getSettings().then((s) => setupTray(win, s.minimizeToTray !== false));
   return win;
 }
 
 const applyTray = (s: Settings) => {
   const win = BrowserWindow.getAllWindows()[0];
-  if (win) setupTray(win, !!s.minimizeToTray);
+  if (win) setupTray(win, s.minimizeToTray !== false);
 };
 
 keepGameCenterData();
@@ -187,6 +190,7 @@ keepGameCenterData();
 // (app.exit stops right away; app.quit would still let this copy open a window)
 if (!app.requestSingleInstanceLock()) app.exit(0);
 startLogging();
+log.info(`[dados] pasta ${app.getPath('userData')} (${dataFolderReason})`);
 
 // Chromium sometimes leaves low-res tiles on screen (blurry sidebar/top bar) until a repaint.
 app.commandLine.appendSwitch('disable-low-res-tiling');

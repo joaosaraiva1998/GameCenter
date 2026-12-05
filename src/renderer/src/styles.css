@@ -453,3 +453,6 @@ img.fit { object-fit: contain !important; object-position: center !important; ba
 .missing-info { margin-top: 18px; padding-top: 12px; border-top: 1px solid #23262d; color: var(--muted); font-size: 12.5px; }
 .missing-info h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
 .missing-info ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+/* Uninstall: same look as the other entries, red so it isn't clicked by mistake */
+.menu button.danger, .btn-ghost.danger { color: #ff7b7b; }
+.menu button.danger:hover, .btn-ghost.danger:hover { background: #ff5c5c22; color: #ff9a9a; }

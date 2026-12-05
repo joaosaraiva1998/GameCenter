@@ -73,6 +73,8 @@ export interface Game {
   updateAction?: Action;
   /** Checks the game files for damage (Steam) */
   verifyAction?: Action;
+  /** Starts the game's uninstaller (or opens where the platform uninstalls it) */
+  uninstallAction?: Action;
 }
 
 export interface ScanResult {

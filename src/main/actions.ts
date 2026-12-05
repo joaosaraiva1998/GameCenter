@@ -9,6 +9,7 @@ export const ALLOWED_PROTOCOLS = [
   'origin2:',
   'battlenet:',
   'ms-windows-store:',
+  'ms-settings:',
   'https:'
 ];
 
@@ -26,6 +27,7 @@ const gameActions = (g: Game): (Action | undefined)[] => [
   g.install,
   g.updateAction,
   g.verifyAction,
+  g.uninstallAction,
   g.installPath ? { kind: 'folder', path: g.installPath } : undefined
 ];
 
