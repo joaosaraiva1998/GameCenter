@@ -268,7 +268,18 @@ export function GameTile(props: TileProps) {
       <div className="tile-art">
         <Cover game={game} />
         {favorite && <span className="tile-fav" title={t('Favorito')}><StarIcon filled width={16} height={16} /></span>}
-        {!game.installed && <span className="tile-dl" title={t('Não instalado')}><DownloadIcon width={16} height={16} /></span>}
+        {!game.installed && (
+          <button
+            className="tile-dl"
+            title={t('Instalar')}
+            aria-label={t('Instalar {title}', { title: game.title })}
+            onClick={stop(primary)}
+            onDoubleClick={(e) => e.stopPropagation()}
+            disabled={!game.install}
+          >
+            <DownloadIcon width={16} height={16} />
+          </button>
+        )}
         {pending && <span className="tile-upd" title={t('Atualização disponível')}><UpdateIcon width={13} height={13} /> {t('Atualização')}</span>}
         <span className={`tile-platform ${game.platform}`}>{t(PLATFORM_LABELS[game.platform])}</span>
         <div className="tile-overlay">

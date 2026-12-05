@@ -90,7 +90,8 @@ export function eaGamesFromOwned(items: EaOwnedItem[]): Game[] {
       platformGameId: offer,
       title: name,
       installed: false,
-      install: { kind: 'url', url: `origin2://game/download?offerIds=${encodeURIComponent(offer)}` },
+      // The EA app ignores game/download; launch with autoDownload offers to download it instead
+      install: { kind: 'url', url: `origin2://game/launch?offerIds=${encodeURIComponent(offer)}&autoDownload=1` },
       launch: { kind: 'url', url: `origin2://game/launch?offerIds=${encodeURIComponent(offer)}` }
     });
   }

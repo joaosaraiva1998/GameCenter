@@ -1,6 +1,6 @@
 import { Game } from '../../shared/types';
 import { Cover } from './GameTile';
-import { AccountsIcon, HomeIcon, LibraryIcon, RefreshIcon, SettingsIcon, UpdateIcon } from './icons';
+import { AccountsIcon, HomeIcon, LibraryIcon, PlayIcon, RefreshIcon, SettingsIcon, UpdateIcon } from './icons';
 import { LogoWordmark } from './Logo';
 import { getLang, locale, t } from '../../shared/i18n';
 
@@ -55,13 +55,17 @@ export function Sidebar({ open, onToggle, view, onView, libraryCount, updatesCou
             <div className="rail-section">{t('Jogados Recentemente')}</div>
             <div className="recent-list">
               {recent.map(({ game: g, playedAt }) => (
-                <button key={g.id} className="recent-item" title={t('{title} · duplo clique para jogar', { title: g.title })} onClick={() => onOpenGame(g)} onDoubleClick={() => onPlay(g)}>
-                  <Cover game={g} className="recent-cover" />
-                  <span className="recent-text">
+                // The cover plays the game; the name opens its details
+                <div key={g.id} className="recent-item">
+                  <button className="recent-play" title={t('Jogar {title}', { title: g.title })} aria-label={t('Jogar {title}', { title: g.title })} onClick={() => onPlay(g)}>
+                    <Cover game={g} className="recent-cover" />
+                    <PlayIcon className="recent-play-icon" width={16} height={16} />
+                  </button>
+                  <button className="recent-text" title={t('Detalhes de {title}', { title: g.title })} onClick={() => onOpenGame(g)}>
                     <span className="recent-title">{g.title}</span>
                     <span className="recent-when">{timeAgo(playedAt)}</span>
-                  </span>
-                </button>
+                  </button>
+                </div>
               ))}
             </div>
           </div>

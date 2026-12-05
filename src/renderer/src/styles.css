@@ -165,13 +165,17 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   position: absolute; left: 8px; top: 8px; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px;
   color: #fff; text-transform: uppercase; letter-spacing: .4px; background: #000a; backdrop-filter: blur(6px);
   border-left: 3px solid var(--pc, #888);
+  /* Long names (Xbox / Microsoft Store) are cut so they never cover the buttons on the right */
+  max-width: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tile-fav, .tile-dl {
   position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: #000a; backdrop-filter: blur(6px);
 }
 .tile-fav { color: #ffcf33; }
-.tile-dl { color: #fff; }
+.tile-dl { color: #fff; z-index: 2; cursor: pointer; }
+.tile-dl:hover:not(:disabled) { background: var(--accent); }
+.tile-dl:disabled { opacity: .5; cursor: default; }
 .tile-fav + .tile-dl { top: 40px; }
 .tile-overlay {
   position: absolute; inset: auto 0 0 0; padding: 40px 10px 10px; border-radius: 0 0 var(--radius) var(--radius);
@@ -356,7 +360,17 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
 .recent-list::-webkit-scrollbar { display: none; }
 .rail-section { flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 0 6px 6px; white-space: nowrap; opacity: 0; height: 0; overflow: hidden; }
 .rail.open .rail-section { opacity: 1; height: auto; }
-.rail .recent-item { padding: 5px 6px; gap: 10px; }
+.recent-item { display: flex; align-items: center; gap: 4px; border-radius: var(--radius); }
+.recent-item:hover { background: var(--panel); }
+.rail .recent-item button { padding: 5px 6px; gap: 10px; }
+.rail .recent-item button:hover { background: transparent; }
+.rail .recent-play { position: relative; padding: 5px 6px; }
+.recent-play-icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; opacity: 0; filter: drop-shadow(0 0 4px #000); transition: opacity .12s; }
+.recent-play:hover .recent-play-icon { opacity: 1; }
+.recent-play:hover .recent-cover { filter: brightness(.6); }
+.rail .recent-text { flex-direction: column; align-items: flex-start; gap: 0; padding-left: 2px; min-width: 0; }
+.rail .recent-text span { opacity: 1; }
+.rail:not(.open) .recent-text { display: none; }
 .recent-cover { width: 36px; height: 48px; border-radius: 4px; object-fit: cover; flex: none; }
 .recent-cover.placeholder span { font-size: 12px; }
 .recent-cover.placeholder small { display: none; }

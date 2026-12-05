@@ -80,6 +80,22 @@ describe('Início', () => {
     expect(recent.textContent).toContain('Enshrouded');
   });
 
+  it('in the recently played list, the cover plays and the name opens the details', async () => {
+    await renderApp();
+    fireEvent.click(document.querySelector('.rail-recent [aria-label="Jogar Enshrouded"]')!);
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'steam://launch/Enshrouded' }));
+    fireEvent.click(document.querySelector('.rail-recent .recent-text')!);
+    await waitFor(() => expect(document.querySelector('.details')?.textContent).toContain('Enshrouded'));
+  });
+
+  it('the download badge on a library tile opens the install', async () => {
+    await renderApp();
+    goto('Biblioteca');
+    fireEvent.click(await screen.findByLabelText('Instalar Alan Wake'));
+    await waitFor(() => expect(mock.api.run).toHaveBeenCalledWith({ kind: 'url', url: 'epic://install/Alan Wake' }));
+    expect(document.querySelector('.details')).toBeNull();
+  });
+
   it('clicking the logo expands and collapses the sidebar, and remembers it', async () => {
     await renderApp();
     const logo = document.querySelector('.rail-top') as HTMLElement;
