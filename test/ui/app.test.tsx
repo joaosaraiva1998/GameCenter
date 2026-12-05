@@ -423,6 +423,27 @@ describe('Linhas do Início', () => {
   });
 });
 
+describe('Ordem das linhas do Início', () => {
+  const heads = () => [...document.querySelectorAll('.row-section h2')].map((h) => h.textContent);
+  it('follows the saved order', async () => {
+    mock = installMockApi(undefined, { homeOrder: ['gog:notInstalled', 'epic:notInstalled', 'favorites'] });
+    await renderApp();
+    expect(heads().slice(0, 2)).toEqual(['GOG · Por Instalar', 'Epic Games · Por Instalar']);
+    expect(heads()).toContain('Mais Jogados'); // rows missing from the saved order still show, after
+  });
+  it('moves a row with ↑ in Definições › Início and saves the order', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByLabelText('Subir Mais Jogados'));
+    expect((screen.getByLabelText('Subir Mais Jogados') as HTMLButtonElement).disabled).toBe(true); // now first
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeOrder: expect.arrayContaining(['mostPlayed']) })));
+    const saved = (mock.api.saveSettings.mock.calls.at(-1)![0] as { homeOrder: string[] }).homeOrder;
+    expect(saved.slice(0, 3)).toEqual(['mostPlayed', 'favorites', 'installed']);
+  });
+});
+
 describe('Idioma', () => {
   it('shows the app in English when that language is chosen', async () => {
     mock = installMockApi(undefined, { language: 'en' });

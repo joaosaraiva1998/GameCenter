@@ -128,6 +128,8 @@ export interface Settings {
    * '<platform>:installed' and '<platform>:notInstalled'. Everything else is shown.
    */
   homeHidden?: string[];
+  /** Order of the Início rows chosen in Definições (row ids as above); new rows go at the end */
+  homeOrder?: string[];
   /** Games started from Game Hub: game id → ISO date */
   lastPlayed?: Record<string, string>;
 }

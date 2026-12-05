@@ -325,5 +325,10 @@ export const EN: Record<string, string> = {
   "Usar outra conta (entrar no navegador)": "Use another account (sign in in the browser)",
   "Ligar com Web API key": "Link with Web API key",
   "{platform} · Instalados": "{platform} · Installed",
-  "Escolhe as linhas que aparecem no Início. As linhas sem jogos ficam escondidas.": "Choose the rows shown on Home. Rows with no games stay hidden."
+  "Escolhe as linhas que aparecem no Início e a ordem delas (↑ ↓). As linhas sem jogos ficam escondidas.": "Choose the rows shown on Home and their order (↑ ↓). Rows with no games stay hidden.",
+  "Subir": "Move up",
+  "Descer": "Move down",
+  "Subir {row}": "Move {row} up",
+  "Descer {row}": "Move {row} down",
+  "Repor a ordem e mostrar todas": "Reset the order and show all"
 };

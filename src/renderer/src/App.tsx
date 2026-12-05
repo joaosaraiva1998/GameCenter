@@ -363,7 +363,7 @@ export function App() {
                     <span className="link">{t('Ver atualizações')}</span>
                   </button>
                 )}
-                {homeRows(settings?.homeHidden).map((r) => {
+                {homeRows(settings?.homeHidden, settings?.homeOrder).map((r) => {
                   const p = r.platform;
                   const games =
                     r.id === 'favorites'
