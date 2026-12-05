@@ -16,7 +16,7 @@ Requisitos: Windows 10/11 de 64 bits.
 4. Ficam atalhos **Game Hub** no ambiente de trabalho e no menu Iniciar.
 
 Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.3.exe`:
-`(a preencher no build)` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.3.exe`).
+`49D282CCE2FAEAD68CEE8B22058BF7CEEA84A168488C4EB1D275191E5CBAEDA9` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.3.exe`).
 
 ## Atualizar para uma versão nova
 
