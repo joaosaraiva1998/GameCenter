@@ -1,12 +1,12 @@
 /**
- * Game Hub logo: the initials "GH" side by side in army green on a black badge. With the
- * rail open the name "Game Hub" shows beside it. Original artwork, no third-party logos.
+ * Game Hub wordmark: stacked "Game / Hub" with big G and H. With the rail
+ * collapsed only the G and H stay visible. Original artwork, no third-party logos.
  */
 export function LogoWordmark() {
   return (
     <span className="wordmark">
-      <span className="logo-badge" aria-hidden="true">GH</span>
-      <i>Game Hub</i>
+      <span><b>G</b><i>ame</i></span>
+      <span className="indent"><b>H</b><i>ub</i></span>
     </span>
   );
 }
