@@ -338,6 +338,10 @@ export const EN: Record<string, string> = {
   "Desta plataforma só consigo mostrar os jogos instalados: não tem login para outras apps, por isso os que tens por instalar não aparecem.": "For this platform I can only show installed games: it has no sign-in for other apps, so the ones you own but haven't installed don't appear.",
   "Mesmo com login, a Microsoft só indica os jogos que já jogaste pelo menos uma vez, não todos os que compraste.": "Even when signed in, Microsoft only lists the games you have played at least once, not everything you bought.",
   "Não ligado: só mostro os jogos instalados. Para veres também os que tens por instalar, usa “{button}”.": "Not linked: I only show installed games. To also see the ones you own but haven't installed, use “{button}”.",
+  "Biblioteca completa (recomendado)": "Full library (recommended)",
+  "Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.": "Sign in with each platform's account to see your whole library: installed games, the ones you own but haven't installed, and playtime.",
+  "Ligadas pelo PC (alternativa)": "Linked through this PC (alternative)",
+  "Forma secundária, para quando não entras com a conta acima. Pelo launcher falta informação: em geral só vejo os jogos instalados, sem os que tens por instalar nem o tempo de jogo. Confirmas tu antes de ligar; não leio palavras-passe nem tokens, e nada sai do teu PC.": "A secondary way, for when you don't sign in above. Through the launcher some information is missing: usually I only see installed games, without the ones you own but haven't installed or playtime. You confirm before linking; I don't read passwords or tokens, and nothing leaves your PC.",
   "conta Epic": "Epic account",
   "conta GOG n.º …{id}": "GOG account no. …{id}"
 };

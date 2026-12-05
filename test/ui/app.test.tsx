@@ -215,7 +215,7 @@ describe('Contas e Definições', () => {
   it('connects an Epic account through the browser and a pasted code', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC');
+    await screen.findByText('Ligadas pelo PC (alternativa)');
     const epicRow = [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith('Epic Games'))!;
     fireEvent.click(within(epicRow).getByText('Entrar no navegador'));
     await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('epic'));
@@ -229,7 +229,7 @@ describe('Contas e Definições', () => {
   it('Xbox and GOG log in on the official page in an app window (the browser hides their code)', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC');
+    await screen.findByText('Ligadas pelo PC (alternativa)');
     const row = (n: string) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.textContent?.startsWith(n))!;
     expect(within(row('Xbox')).queryByText('Entrar no navegador')).toBeNull();
     fireEvent.click(within(row('Xbox')).getByText('Entrar'));
@@ -247,7 +247,7 @@ describe('Contas e Definições', () => {
     ]);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC');
+    await screen.findByText('Ligadas pelo PC (alternativa)');
     const row = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => name.test(a.textContent ?? ''))!;
     expect(row(/^Battle\.net/).textContent).toContain('Não ligado · encontrei o launcher e 1 jogo instalado');
     expect((within(row(/^Ubisoft/)).getByText('Ligar') as HTMLButtonElement).disabled).toBe(true);
@@ -272,7 +272,7 @@ describe('Contas e Definições', () => {
     mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC');
+    await screen.findByText('Ligadas pelo PC (alternativa)');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
     fireEvent.click(within(steamRow).getByText('Ligar com Web API key'));
     const box = await within(steamRow).findByPlaceholderText('Cola aqui a tua Web API key');
@@ -294,7 +294,7 @@ describe('Contas e Definições', () => {
     mock = installMockApi(undefined, { hasSteamApiKey: true, steamId: '76561197960287930' });
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    await screen.findByText('Ligadas pelo PC');
+    await screen.findByText('Ligadas pelo PC (alternativa)');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
     expect(steamRow.textContent).toContain('Ligado como 76561197960287930');
     expect(steamRow.querySelector('input')).toBeNull(); // the saved key is never shown

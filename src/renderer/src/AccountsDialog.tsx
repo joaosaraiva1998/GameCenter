@@ -339,6 +339,10 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         </p>
         {error && <div className="error">{error}</div>}
 
+        <h3>{t('Biblioteca completa (recomendado)')}</h3>
+        <p className="muted small">
+          {t('Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.')}
+        </p>
         <div className="account steam-account">
           <span className="dot steam" />
           <div className="grow">
@@ -400,9 +404,9 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         {accountRow('gog', 'GOG')}
         {accountRow('xbox', 'Xbox / Microsoft Store')}
 
-        <h3>{t('Ligadas pelo PC')}</h3>
+        <h3>{t('Ligadas pelo PC (alternativa)')}</h3>
         <p className="muted small">
-          {t('Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.')}
+          {t('Forma secundária, para quando não entras com a conta acima. Pelo launcher falta informação: em geral só vejo os jogos instalados, sem os que tens por instalar nem o tempo de jogo. Confirmas tu antes de ligar; não leio palavras-passe nem tokens, e nada sai do teu PC.')}
         </p>
         {LOCAL_ONLY.map((p) => {
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);
