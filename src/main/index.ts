@@ -274,6 +274,7 @@ app.whenReady().then(() => {
   );
   ipcMain.handle('accounts:openBrowserLogin', (_e, id: unknown) => {
     const url = browserLoginUrl(accountId(id));
+    if (!url) return { ok: false, error: 'Esta plataforma só entra numa janela da app.' };
     return shell.openExternal(url).then(() => ({ ok: true, url }), (e) => ({ ...errorResult(e), url }));
   });
   ipcMain.handle('accounts:submitCode', (_e, id: unknown, text: unknown) =>

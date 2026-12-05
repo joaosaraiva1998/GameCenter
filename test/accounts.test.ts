@@ -9,7 +9,7 @@ describe('online libraries', () => {
     const local: ScanResult = {
       platform: 'epic',
       ok: true,
-      notes: ['Mostro só os instalados. Abre o launcher da Epic uma vez para eu ver o resto da biblioteca.'],
+      notes: ['Mostro só os instalados. Entra com a conta Epic em Contas (“Entrar no navegador”) para veres a biblioteca toda.'],
       games: [{ id: 'epic:Ginger', platform: 'epic', platformGameId: 'Ginger', title: 'Cyberpunk 2077', installed: true }]
     };
     const online = [

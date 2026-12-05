@@ -12,7 +12,7 @@ export interface Token {
   displayName: string;
 }
 
-export type AccountId = 'epic' | 'gog' | 'xbox';
+export type AccountId = 'epic' | 'gog' | 'xbox' | 'ea' | 'ubisoft' | 'battlenet';
 /** Everything secret lives here, never in settings.json: OAuth tokens and the Steam Web API key. */
 type Store = Partial<Record<AccountId, Token>> & { steamApiKey?: string };
 let memoryOnly: Store | undefined;
@@ -28,7 +28,11 @@ async function load(): Promise<Store> {
     return {}; // no accounts yet
   }
   try {
-    return JSON.parse(safeStorage.decryptString(buf));
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(buf);
+    const s = JSON.parse(result) as Store;
+    // The OS changed the key: write it again with the new one
+    if (shouldReEncrypt) await save(s).catch(() => undefined);
+    return s;
   } catch (e) {
     console.error('[accounts] não consegui desencriptar accounts.bin; volta a ligar as contas', e);
     return {};
@@ -36,12 +40,12 @@ async function load(): Promise<Store> {
 }
 
 async function save(s: Store): Promise<void> {
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     // Never write secrets in plain text: keep them for this session only.
     memoryOnly = s;
     return;
   }
-  const data = safeStorage.encryptString(JSON.stringify(s));
+  const data = await safeStorage.encryptStringAsync(JSON.stringify(s));
   await fs.mkdir(path.dirname(file()), { recursive: true });
   await fs.writeFile(file(), data);
 }

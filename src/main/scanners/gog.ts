@@ -116,7 +116,7 @@ export async function scanGog(): Promise<ScanResult> {
       notes.push(tr('Não consegui ler a base de dados do GOG Galaxy: {error}', { error: (e as Error).message }));
     }
   } else {
-    notes.push('Mostro só os instalados. Instala o GOG Galaxy para ver os jogos por instalar.');
+    notes.push('Mostro só os instalados. Entra com a conta GOG em Contas para veres a biblioteca toda.');
   }
   for (const k of reg) {
     const g = gogFromRegistry(k);

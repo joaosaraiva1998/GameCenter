@@ -10,9 +10,9 @@ const enc = (s: string) => Buffer.from([...Buffer.from(s, 'utf8')].map((b) => b 
 vi.mock('electron', () => ({
   app: { getPath: () => dir },
   safeStorage: {
-    isEncryptionAvailable: () => encryption,
-    encryptString: (s: string) => enc(s),
-    decryptString: (b: Buffer) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString('utf8')
+    isAsyncEncryptionAvailable: async () => encryption,
+    encryptStringAsync: async (s: string) => enc(s),
+    decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from([...b].map((x) => x ^ 0x5a)).toString('utf8'), shouldReEncrypt: false })
   }
 }));
 

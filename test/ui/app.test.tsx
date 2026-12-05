@@ -211,6 +211,22 @@ describe('Atualizações', () => {
   });
 });
 
+describe('Contas: EA, Ubisoft e Battle.net pela web', () => {
+  it('each has "Entrar" (app window only), and signing in shows the account', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    await screen.findByText('Ligadas pelo PC (alternativa)');
+    const acc = (name: string) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => a.querySelector('.account-name')?.textContent === name && a.querySelector('button.primary')?.textContent === 'Entrar');
+    for (const n of ['EA app', 'Ubisoft Connect', 'Battle.net']) expect(acc(n), n).toBeTruthy();
+    expect(within(acc('EA app')!).queryByText('ou no navegador')).toBeNull();
+    mock.api.accounts.mockResolvedValue({ ubisoft: { displayName: 'Joao' } } as never);
+    fireEvent.click(within(acc('Ubisoft Connect')!).getByText('Entrar'));
+    await waitFor(() => expect(mock.api.connectAccount).toHaveBeenCalledWith('ubisoft'));
+    expect(await screen.findByText('Ligado como Joao')).toBeTruthy();
+  });
+});
+
 describe('Contas e Definições', () => {
   it('connects an Epic account through the browser and a pasted code', async () => {
     await renderApp();
@@ -248,7 +264,8 @@ describe('Contas e Definições', () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC (alternativa)');
-    const row = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.account')].find((a) => name.test(a.textContent ?? ''))!;
+    // The launcher rows under "Ligadas pelo PC" (the account rows above have their own login)
+    const row = (name: RegExp) => [...document.querySelectorAll<HTMLElement>('.account.launcher')].find((a) => name.test(a.textContent ?? ''))!;
     expect(row(/^Battle\.net/).textContent).toContain('Não ligado · encontrei o launcher e 1 jogo instalado');
     expect((within(row(/^Ubisoft/)).getByText('Ligar') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(row(/^Battle\.net/)).getByText('Ligar'));
@@ -378,13 +395,13 @@ describe('Separadores das Definições', () => {
     expect((await screen.findAllByRole('tab')).map((b) => b.textContent)).toEqual(['Idioma', 'Início', 'Plataformas']);
     expect(screen.getByText(/área de notificação/)).toBeTruthy();
     expect(screen.getByText('Registos de Erros')).toBeTruthy();
-    expect(screen.queryByText('Adicionar jogo à mão')).toBeNull();
+    expect(screen.queryByText('Adicionar Jogo à Mão')).toBeNull();
     expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Início' }));
     fireEvent.click(screen.getByLabelText('Steam · Instalados'));
     expect(screen.queryByText(/área de notificação/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Plataformas' }));
-    expect(screen.getByText('Adicionar jogo à mão')).toBeTruthy();
+    expect(screen.getByText('Adicionar Jogo à Mão')).toBeTruthy();
     expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
     fireEvent.click(screen.getByText('Guardar e atualizar'));
     await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeHidden: ['steam:installed'] })));
@@ -396,11 +413,13 @@ describe('Notas de "só os instalados" em Contas', () => {
     mock = installMockApi(undefined, {}, [{ platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } }]);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
-    const row = (name: string) => [...document.querySelectorAll<HTMLElement>('.overlay .account')].find((a) => a.querySelector('.account-name')?.textContent === name)!;
+    const rowIn = (sel: string, name: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((a) => a.querySelector('.account-name')?.textContent === name)!;
+    const row = (name: string) => rowIn('.overlay .account.launcher', name) ?? rowIn('.overlay .account', name);
     await waitFor(() => expect(row('Epic Games Launcher')).toBeTruthy());
     expect(row('Epic Games Launcher').textContent).toContain('Pelo launcher só vejo os jogos instalados');
     expect(row('GOG Galaxy').textContent).toContain('Pelo GOG Galaxy só vejo os jogos que ele já sincronizou');
-    for (const n of ['EA app', 'Ubisoft Connect', 'Battle.net', 'Outros Launchers']) expect(row(n).textContent).toContain('só consigo mostrar os jogos instalados');
+    for (const n of ['EA app', 'Ubisoft Connect', 'Battle.net']) expect(row(n).textContent).toContain(`usa “Entrar” na linha ${n} acima`);
+    expect(row('Outros Launchers').textContent).toContain('só consigo mostrar os jogos instalados');
     expect(row('Steam').textContent).toContain('Ligar com Web API key');
     expect(row('Xbox / Microsoft Store').textContent).toContain('só indica os jogos que já jogaste');
     fireEvent.click(within(row('Battle.net')).getByText('Ligar'));
@@ -409,7 +428,7 @@ describe('Notas de "só os instalados" em Contas', () => {
       expect(w).toBeTruthy();
       return w!;
     });
-    expect(warn.textContent).toContain('só consigo mostrar os jogos instalados');
+    expect(warn.textContent).toContain('Pelo launcher só vejo os jogos instalados');
     expect(within(row('Battle.net')).getByText('Ligar esta conta')).toBeTruthy();
   });
 });

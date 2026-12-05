@@ -271,6 +271,6 @@ export async function scanEpic(): Promise<ScanResult> {
   const notInstalled = [...games.values()].filter((g) => !g.installed).length;
   const notes = notInstalled
     ? ['Os jogos por instalar vêm da cache do launcher da Epic. Abre o launcher para a atualizar.']
-    : ['Mostro só os instalados. Abre o launcher da Epic uma vez para eu ver o resto da biblioteca.'];
+    : ['Mostro só os instalados. Entra com a conta Epic em Contas (“Entrar no navegador”) para veres a biblioteca toda.'];
   return { platform: 'epic', ok: true, notes, games: [...games.values()] };
 }

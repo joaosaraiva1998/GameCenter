@@ -148,7 +148,7 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
               ))}
             </div>
 
-            <h3>{t('Adicionar jogo à mão')}</h3>
+            <h3>{t('Adicionar Jogo à Mão')}</h3>
             <div className="manual-form">
               <input placeholder={t('Nome')} value={title} onChange={(e) => setTitle(e.target.value)} />
               <div className="row">

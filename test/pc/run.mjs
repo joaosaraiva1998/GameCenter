@@ -27,11 +27,13 @@ console.log(`Test copy made from ${real}`);
 for (const f of ['library.json', 'settings.json', 'metadata.json']) {
   if (existsSync(path.join(real, f))) copyFileSync(path.join(real, f), path.join(data, f));
 }
-// The copy starts with no launcher linked, so the Ligar flow can be tested from scratch.
+// The copy starts with no launcher linked, so the Ligar flow can be tested from scratch, and in
+// Portuguese, because the checks look for the Portuguese text.
 const sf = path.join(data, 'settings.json');
 if (existsSync(sf)) {
   const s = JSON.parse(readFileSync(sf, 'utf8'));
   delete s.linkedPlatforms;
+  s.language = 'pt';
   writeFileSync(sf, JSON.stringify(s, null, 2));
 }
 
