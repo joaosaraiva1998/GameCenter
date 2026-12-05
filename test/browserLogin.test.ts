@@ -41,7 +41,7 @@ describe('Xbox account library', () => {
         devices: ['PC', 'XboxSeries'],
         productId: '9NKX70BBCDRN',
         images: [{ type: 'Poster', url: 'https://img/poster' }, { type: 'SuperHeroArt', url: 'https://img/hero' }],
-        detail: { genres: ['Corrida'] }
+        detail: { genres: ['Racing & flying'] }
       },
       { name: 'Halo 5', pfn: 'Microsoft.Halo5_8wekyb3d8bbwe', type: 'Game', devices: ['XboxOne'] },
       { name: 'Netflix', pfn: 'Netflix_x', type: 'App', devices: ['PC'] },
@@ -53,7 +53,7 @@ describe('Xbox account library', () => {
       installed: false,
       coverUrl: 'https://img/poster',
       heroUrl: 'https://img/hero',
-      genres: ['Corrida'],
+      genres: ['Corridas'],
       install: { kind: 'url', url: 'ms-windows-store://pdp/?ProductId=9NKX70BBCDRN' }
     });
   });
