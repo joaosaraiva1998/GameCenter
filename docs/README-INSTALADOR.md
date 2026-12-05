@@ -1,4 +1,4 @@
-# Game Hub 1.0.3
+# Game Hub 1.0.4
 
 O Game Hub junta numa só biblioteca os jogos de todas as plataformas que tens no PC: **Steam, Epic Games, GOG, Xbox / Microsoft Store, EA app, Ubisoft Connect, Battle.net, Hytale** e jogos que adicionas à mão. Mostra os que tens instalados e, nas contas ligadas, os que tens mas ainda não instalaste. Cada jogo tem **Jogar** ou **Instalar**, que abre o launcher certo.
 
@@ -10,13 +10,13 @@ Requisitos: Windows 10/11 de 64 bits.
 
 ## Instalar
 
-1. Corre **Game-Hub-Setup-1.0.3.exe** e escolhe a língua (**Português** ou **English**). A app abre nessa língua; podes mudá-la depois em **Definições › Idioma / Language**.
+1. Corre **Game-Hub-Setup-1.0.4.exe** e escolhe a língua (**Português** ou **English**). A app abre nessa língua; podes mudá-la depois em **Definições › Idioma / Language**.
 2. Se aparecer "O Windows protegeu o seu PC" (SmartScreen), carrega em **Mais informações** → **Executar mesmo assim**. Aparece porque o instalador ainda não tem assinatura digital.
 3. Escolhe a pasta (por omissão `%LOCALAPPDATA%\Programs\Game Hub`; só para o teu utilizador, não precisa de administrador) e carrega em **Instalar**. No fim o Game Hub abre sozinho.
 4. Ficam atalhos **Game Hub** no ambiente de trabalho e no menu Iniciar.
 
-Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.3.exe`:
-`49D282CCE2FAEAD68CEE8B22058BF7CEEA84A168488C4EB1D275191E5CBAEDA9` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.3.exe`).
+Verificação do ficheiro (opcional), SHA-256 de `Game-Hub-Setup-1.0.4.exe`:
+`0DB9084F15B4E2267DD8F0431635ECCA543FCD98D60CE0BF45F77E56CA52E8BF` (PowerShell: `Get-FileHash .\Game-Hub-Setup-1.0.4.exe`).
 
 ## Atualizar para uma versão nova
 
@@ -31,7 +31,7 @@ Corre o instalador da versão nova (`Game-Hub-Setup-<versão>.exe`) por cima. Su
 ## Como funciona
 
 ### Barra lateral
-- **Início** — um jogo em destaque e as filas **Favoritos**, **Mais jogados**, **Instalados** e **Por instalar**; aviso quando há atualizações.
+- **Início** — um jogo em destaque e filas de jogos: **Favoritos**, **Mais jogados**, **Instalados** e, por plataforma, **Instalados** e **Por instalar** (ex.: "Steam · Por instalar"); aviso quando há atualizações. Em **Definições › Início** escolhes que filas aparecem e a ordem delas (↑ ↓).
 - **Biblioteca** — todos os jogos.
 - **Atualizações** — estado de atualização dos jogos instalados.
 - **Jogados recentemente** — clique abre os detalhes, duplo clique joga.
@@ -64,13 +64,14 @@ Ligar uma conta mostra também os jogos que tens mas não instalaste. **O primei
 | **Epic Games** | **Entrar no navegador**; no fim a página mostra um texto com `authorizationCode`: copia-o e cola na app. |
 | **GOG** | **Entrar** abre a página oficial do GOG numa janela da app (escreves tu os teus dados). Com "Continuar com Google" a app passa para o navegador: no fim a página fica em branco, carrega **Ctrl+L** e **Ctrl+C** e a app apanha o endereço sozinha. |
 | **Xbox / Microsoft Store** | **Entrar** abre a página da Microsoft numa janela da app. |
-| **EA app, Ubisoft Connect, Battle.net, Hytale** | **Ligar** usa a sessão com que entraste no launcher deste PC (mostra só o nome, ex.: `j***@gmail.com`) e só liga depois de **Ligar esta conta**. Se não houver sessão, há **Abrir o launcher** e **Verificar outra vez**. |
+| **Epic Games Launcher, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, outros launchers** (em **Ligadas pelo PC**) | **Ligar** usa a sessão com que entraste no launcher deste PC (mostra só o nome, ex.: `j***@gmail.com`) e só liga depois de **Ligar esta conta**. Se não houver sessão, há **Abrir o launcher** e **Verificar outra vez**. |
 
 **Desligar** apaga do PC tudo sobre essa plataforma: o acesso, os favoritos e ocultos dela, a cache de capas/géneros e os seus jogos na biblioteca (na Steam também a key e o SteamID; na Epic termina também a sessão no servidor da Epic).
 
 ### Definições
 - **Idioma / Language**: Português ou English.
 - **Ficar na área de notificação** (junto ao relógio) ao minimizar ou fechar; para sair de vez, "Sair" no ícone.
+- **Início**: que filas aparecem no Início e por que ordem.
 - **Plataformas**: liga ou desliga cada uma na biblioteca.
 - **Adicionar jogo à mão**: nome, o `.exe` (escolhido sempre com **Escolher…**) e capa (endereço de imagem ou **Escolher foto…** do PC; a app guarda uma cópia).
 - **Registos de erros**: local do ficheiro e **Abrir pasta**.
