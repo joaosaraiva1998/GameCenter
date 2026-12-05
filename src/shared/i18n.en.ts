@@ -54,7 +54,7 @@ export const EN: Record<string, string> = {
   "Adicionados à mão": "Added by hand",
   "Adicionar": "Add",
   "Adicionar aos favoritos": "Add to favorites",
-  "Adicionar jogo à mão": "Add a game by hand",
+  "Adicionar Jogo à Mão": "Add a Game by Hand",
   "Ainda não encontrei jogos. Liga as tuas contas em Contas ou adiciona jogos nas Definições.": "No games found yet. Link your accounts in Accounts or add games in Settings.",
   "Ainda não procurei. Carrega em Atualizar.": "Not searched yet. Click Refresh.",
   "Anterior": "Previous",
@@ -184,7 +184,7 @@ export const EN: Record<string, string> = {
   "Mostrar na biblioteca": "Show in library",
   "Mostrar ou esconder o painel de filtros": "Show or hide the filter panel",
   "Mostrar também os jogos que só jogaste (Game Pass, gratuitos, demos). A Xbox não diz quais são teus.": "Also show games you've only played (Game Pass, free, demos). Xbox doesn't say which are yours.",
-  "Mostro só os instalados. Instala o GOG Galaxy para ver os jogos por instalar.": "Only installed games are shown. Install GOG Galaxy to see the games not installed.",
+  "Mostro só os instalados. Entra com a conta GOG em Contas para veres a biblioteca toda.": "Only installed games are shown. Sign in with your GOG account in Accounts to see your whole library.",
   "Mostro só os instalados. Liga a Steam em Contas para ver os jogos por instalar.": "Only installed games are shown. Link Steam in Accounts to see the games not installed.",
   "Multijogador Massivo Online": "Massively Multiplayer",
   "Multijogador Massivo Online (MMO)": "Massively Multiplayer",
@@ -338,7 +338,7 @@ export const EN: Record<string, string> = {
   "Desta plataforma só consigo mostrar os jogos instalados: não tem login para outras apps, por isso os que tens por instalar não aparecem.": "For this platform I can only show installed games: it has no sign-in for other apps, so the ones you own but haven't installed don't appear.",
   "Mesmo com login, a Microsoft só indica os jogos que já jogaste pelo menos uma vez, não todos os que compraste.": "Even when signed in, Microsoft only lists the games you have played at least once, not everything you bought.",
   "Não ligado: só mostro os jogos instalados. Para veres também os que tens por instalar, usa “{button}”.": "Not linked: I only show installed games. To also see the ones you own but haven't installed, use “{button}”.",
-  "Biblioteca completa (recomendado)": "Full library (recommended)",
+  "Biblioteca Completa (recomendado)": "Full Library (recommended)",
   "Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.": "Sign in with each platform's account to see your whole library: installed games, the ones you own but haven't installed, and playtime.",
   "Ligadas pelo PC (alternativa)": "Linked through this PC (alternative)",
   "Forma secundária, para quando não entras com a conta acima. Pelo launcher falta informação: em geral só vejo os jogos instalados, sem os que tens por instalar nem o tempo de jogo. Confirmas tu antes de ligar; não leio palavras-passe nem tokens, e nada sai do teu PC.": "A secondary way, for when you don't sign in above. Through the launcher some information is missing: usually I only see installed games, without the ones you own but haven't installed or playtime. You confirm before linking; I don't read passwords or tokens, and nothing leaves your PC.",
@@ -355,5 +355,6 @@ export const EN: Record<string, string> = {
   "Não consegui ler a sessão da Ubisoft. Tenta outra vez.": "I couldn't read the Ubisoft session. Try again.",
   "Esta plataforma só entra numa janela da app.": "This platform only signs in in an app window.",
   "conta {platform}": "{platform} account",
-  "conta {platform} n.º …{id}": "{platform} account no. …{id}"
+  "conta {platform} n.º …{id}": "{platform} account no. …{id}",
+  "Mostro só os instalados. Entra com a conta Epic em Contas (“Entrar no navegador”) para veres a biblioteca toda.": "Only installed games are shown. Sign in with your Epic account in Accounts (“Sign in with browser”) to see your whole library."
 };

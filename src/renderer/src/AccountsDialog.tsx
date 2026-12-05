@@ -323,7 +323,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               <button className="primary" onClick={() => connect(id)} disabled={busy !== null}>
                 {t(busy === id ? 'Continua na janela de login…' : 'Entrar')}
               </button>
-              {id === 'gog' && (
+              {(id === 'gog' || id === 'xbox') && (
                 <button className="link small" onClick={() => openBrowser(id)} disabled={busy !== null}>
                   {t('ou no navegador')}
                 </button>
@@ -348,7 +348,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
         </p>
         {error && <div className="error">{error}</div>}
 
-        <h3>{t('Biblioteca completa (recomendado)')}</h3>
+        <h3>{t('Biblioteca Completa (recomendado)')}</h3>
         <p className="muted small">
           {t('Entra com a conta de cada plataforma para veres a biblioteca toda: os jogos instalados, os que tens por instalar e o tempo de jogo.')}
         </p>

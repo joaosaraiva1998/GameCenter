@@ -395,13 +395,13 @@ describe('Separadores das Definições', () => {
     expect((await screen.findAllByRole('tab')).map((b) => b.textContent)).toEqual(['Idioma', 'Início', 'Plataformas']);
     expect(screen.getByText(/área de notificação/)).toBeTruthy();
     expect(screen.getByText('Registos de Erros')).toBeTruthy();
-    expect(screen.queryByText('Adicionar jogo à mão')).toBeNull();
+    expect(screen.queryByText('Adicionar Jogo à Mão')).toBeNull();
     expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Início' }));
     fireEvent.click(screen.getByLabelText('Steam · Instalados'));
     expect(screen.queryByText(/área de notificação/)).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Plataformas' }));
-    expect(screen.getByText('Adicionar jogo à mão')).toBeTruthy();
+    expect(screen.getByText('Adicionar Jogo à Mão')).toBeTruthy();
     expect(screen.queryByLabelText('Steam · Instalados')).toBeNull();
     fireEvent.click(screen.getByText('Guardar e atualizar'));
     await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeHidden: ['steam:installed'] })));
