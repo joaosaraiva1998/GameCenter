@@ -31,6 +31,8 @@ describe('filters', () => {
     const big = [...games, g('Enorme', { sizeBytes: 150e9, playtimeMinutes: 700 * 60 }), g('Médio', { playtimeMinutes: 200 * 60 })];
     const ids = (f: Partial<typeof DEFAULT_FILTERS>) => applyFilters(big, { ...DEFAULT_FILTERS, ...f }, none, none).map((x) => x.id);
     expect(ids({ size: 'gt100' })).toEqual(['Enorme']);
+    expect(applyFilters([g('Quase', { sizeBytes: 99_958_809_898 })], { ...DEFAULT_FILTERS, size: 'gt100' }, none, none)).toHaveLength(1);
+    expect(applyFilters([g('Quase', { sizeBytes: 99_958_809_898 })], { ...DEFAULT_FILTERS, size: 'gt50' }, none, none)).toHaveLength(1);
     expect(ids({ playtime: 'gt100' })).toEqual(['Enorme', 'Médio']);
     expect(ids({ playtime: 'gt500' })).toEqual(['Enorme']);
     expect(ids({ playtime: 'gt1000' })).toEqual([]);

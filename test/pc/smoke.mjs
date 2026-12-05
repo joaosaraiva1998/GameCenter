@@ -200,11 +200,11 @@ ok('details: ✕ closes', await ev(`!__t.q('.details')`));
 // favorites (and revert)
 const wasFav = (settings.favorites ?? []).includes(installedGame.id);
 await ev(`__t.click(__t.byText('.grid .tile', ${JSON.stringify(installedGame.title)}))`); await sleep(300);
-await ev(`__t.click(__t.byText('.details-actions button', 'favoritos'))`); await sleep(400);
+await ev(`__t.click(__t.byText('.details-actions button', 'avorito'))`); await sleep(400);
 const favToast = await ev(`__t.toast()`);
 let s2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
 ok('favorite: toggles + saved', (s2.favorites ?? []).includes(installedGame.id) !== wasFav && !!favToast, favToast);
-await ev(`__t.click(__t.byText('.details-actions button', 'favoritos'))`); await sleep(400);
+await ev(`__t.click(__t.byText('.details-actions button', 'avorito'))`); await sleep(400);
 s2 = JSON.parse(await ev(`window.gameCenter.getSettings().then(JSON.stringify)`));
 ok('favorite: toggles back', (s2.favorites ?? []).includes(installedGame.id) === wasFav);
 

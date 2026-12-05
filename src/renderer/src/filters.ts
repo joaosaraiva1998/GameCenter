@@ -67,9 +67,10 @@ function matchPlaytime(g: Game, p: PlaytimeFilter): boolean {
 
 function matchSize(g: Game, s: SizeFilter): boolean {
   if (s === 'any') return true;
-  const gb = (g.sizeBytes ?? 0) / GB;
   if (!g.sizeBytes) return false;
-  return s === 'lt10' ? gb < 10 : s === '10to50' ? gb >= 10 && gb <= 50 : s === 'gt100' ? gb > 100 : gb > 50;
+  // Same rounding as the size shown on the card (99,96 GB shows, and counts, as 100,0 GB, so it is in "Mais de 100 GB")
+  const gb = Math.round(g.sizeBytes / (GB / 10)) / 10;
+  return s === 'lt10' ? gb < 10 : s === '10to50' ? gb >= 10 && gb <= 50 : s === 'gt100' ? gb >= 100 : gb > 50;
 }
 
 function normalize(t: string): string {
