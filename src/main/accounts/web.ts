@@ -32,6 +32,14 @@ const marker = (accountId: string, displayName: string, extra: Partial<Token> = 
   ...extra
 });
 
+/**
+ * Google refuses logins inside app windows, and these three platforms have no browser login that
+ * could hand the access back to the app: say so, and to use the platform's own email and password.
+ */
+export const googleInWindow = (name: string) =>
+  new Error(tr('A Google não deixa entrar em janelas de apps, e a {name} não tem login pelo navegador que passe o acesso à app. Entra com o email e a palavra-passe da tua conta {name}. Se a criaste com a Google, define primeiro uma palavra-passe no site da {name} (segurança da conta).', { name }));
+const isGoogle = (url: string) => url.startsWith('https://accounts.google.com/');
+
 const expired = (name: string) => new Error(tr('A sessão da {name} expirou. Volta a entrar em Contas.', { name }));
 
 /** Normalised title, to match account games with the ones found on the PC. */
@@ -97,6 +105,7 @@ async function loginEa(): Promise<void> {
     title: tr('Entrar na EA'),
     poll: 1500,
     capture: async (url) => {
+      if (isGoogle(url)) throw googleInWindow('EA');
       if (!/^https:\/\/([\w-]+\.)*ea\.com\//.test(url) || /\/login|signin|\/connect\/auth/.test(url)) return undefined;
       return (await eaAccessToken(ses)) ? 'ok' : undefined;
     }
@@ -187,6 +196,7 @@ function ubiLoginWindow(show: boolean): Promise<string> {
     show,
     timeout: show ? undefined : 20_000,
     capture: async (url, win) => {
+      if (isGoogle(url)) throw googleInWindow('Ubisoft');
       if (!url.startsWith('https://connect.ubisoft.com/')) return undefined;
       const v = (await win.webContents.executeJavaScript(READ_UBI_SESSION).catch(() => '')) as string;
       return v || undefined;
@@ -335,6 +345,7 @@ async function loginBattlenet(): Promise<void> {
     partition: webPartition('battlenet'),
     title: tr('Entrar na Battle.net'),
     capture: async (url) => {
+      if (isGoogle(url)) throw googleInWindow('Battle.net');
       if (!/^https:\/\/([\w-]+\.)?account\.battle\.net\/(overview|home|$)/.test(url)) return undefined;
       return (await bnetSignedIn(ses)) ? 'ok' : undefined;
     }

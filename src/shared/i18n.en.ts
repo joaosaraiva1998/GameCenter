@@ -356,5 +356,6 @@ export const EN: Record<string, string> = {
   "Esta plataforma só entra numa janela da app.": "This platform only signs in in an app window.",
   "conta {platform}": "{platform} account",
   "conta {platform} n.º …{id}": "{platform} account no. …{id}",
-  "Mostro só os instalados. Entra com a conta Epic em Contas (“Entrar no navegador”) para veres a biblioteca toda.": "Only installed games are shown. Sign in with your Epic account in Accounts (“Sign in with browser”) to see your whole library."
+  "Mostro só os instalados. Entra com a conta Epic em Contas (“Entrar no navegador”) para veres a biblioteca toda.": "Only installed games are shown. Sign in with your Epic account in Accounts (“Sign in with browser”) to see your whole library.",
+  "A Google não deixa entrar em janelas de apps, e a {name} não tem login pelo navegador que passe o acesso à app. Entra com o email e a palavra-passe da tua conta {name}. Se a criaste com a Google, define primeiro uma palavra-passe no site da {name} (segurança da conta).": "Google doesn't allow signing in inside app windows, and {name} has no browser sign-in that could hand the access to the app. Sign in with your {name} account's email and password. If you created it with Google, first set a password on the {name} website (account security)."
 };

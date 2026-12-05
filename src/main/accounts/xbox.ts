@@ -152,10 +152,12 @@ export interface TitleHubTitle {
 /** PC games from the account's title history (only games played at least once show up there). */
 export function xboxFromTitles(titles: TitleHubTitle[]): Game[] {
   const out: Game[] = [];
+  const httpsUrl = (u?: string) => u?.replace(/^http:\/\//i, 'https://');
   for (const t of titles) {
     if (t.type !== 'Game' || !t.pfn || !t.name) continue;
     if (t.devices && !t.devices.includes('PC')) continue;
-    const img = (type: string) => t.images?.find((i) => i.type === type)?.url;
+    // Microsoft sends some image links as http://; the app only loads https
+    const img = (type: string) => httpsUrl(t.images?.find((i) => i.type === type)?.url);
     const productId = t.productId ?? t.detail?.productId;
     const store = productId
       ? { kind: 'url' as const, url: `ms-windows-store://pdp/?ProductId=${productId}` }
@@ -166,7 +168,7 @@ export function xboxFromTitles(titles: TitleHubTitle[]): Game[] {
       platformGameId: t.pfn,
       title: t.name,
       installed: false,
-      coverUrl: img('Poster') ?? img('BoxArt') ?? t.displayImage,
+      coverUrl: img('Poster') ?? img('BoxArt') ?? httpsUrl(t.displayImage),
       heroUrl: img('SuperHeroArt') ?? img('TitledHeroArt'),
       genres: t.detail?.genres,
       lastPlayed: t.titleHistory?.lastTimePlayed,
