@@ -38,8 +38,8 @@ export function setupTray(win: BrowserWindow, on: boolean): void {
   tray.setToolTip('Game Hub');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: tr('Abrir o Game Hub'), click: () => show(win) },
-      { label: tr('Minimizar a janela'), click: () => minimize(win) },
+      { label: tr('Abrir'), click: () => show(win) },
+      { label: tr('Minimizar'), click: () => minimize(win) },
       { type: 'separator' },
       { label: tr('Sair'), click: () => app.quit() }
     ])

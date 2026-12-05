@@ -75,7 +75,7 @@ function Dropdown<T extends string>(props: {
   defaultValue?: T;
 }) {
   const { icon, box, value, onChange, showValue, defaultValue } = props;
-  // Labels in the chosen language (genre names stay as the store gave them)
+  // Labels in the chosen language (genres too: the app keeps one Portuguese name per genre)
   const label = t(props.label);
   const options = props.options.map(([k, l, n]): Opt<T> => [k, t(l), n]);
   const [open, setOpen] = useState(false);

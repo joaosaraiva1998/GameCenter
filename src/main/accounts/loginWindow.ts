@@ -34,17 +34,19 @@ export function openLoginWindow(opts: {
     let done = false;
     let lastLogged = '';
     const check = async (url: string) => {
-      if (done) return;
+      // Events can still arrive while the window is closing: ignore them once it's gone
+      if (done || win.isDestroyed()) return;
       if (url !== lastLogged) console.log(`[login] ${opts.title} → ${url.split('?')[0]}`);
       lastLogged = url;
       try {
         const v = await opts.capture(url, win);
-        if (v) {
+        if (v && !done) {
           done = true;
           resolve(v);
-          win.close();
+          if (!win.isDestroyed()) win.close();
         }
       } catch (e) {
+        if (done || win.isDestroyed()) return; // the window closed while capture was running
         console.error(`[login] ${opts.title}:`, e);
         done = true;
         reject(e);

@@ -1,4 +1,5 @@
 import { Game } from '../shared/types';
+import { knownGenre, normalizeGenres } from '../shared/genres';
 
 /**
  * Genres and artwork from the Steam store. Steam games use their own app id;
@@ -7,6 +8,8 @@ import { Game } from '../shared/types';
 export interface Meta {
   steamAppId?: string;
   genres?: string[];
+  /** Version of the genre lookup (2: Steam user tags too, e.g. Tiros, Terror, Jogos de plataformas) */
+  genresV?: number;
   cover?: string;
   hero?: string;
   header?: string;
@@ -76,11 +79,13 @@ export function needsLookup(g: Game, m: Meta | undefined, now = Date.now()): boo
   if (!m) return true;
   if (!m.ok && !m.error) return true; // failed before the search was improved
   if (!m.ok && m.error === NO_STEAM_MATCH && m.wikiTried !== WIKI_VERSION) return true; // older or no Wikipedia fallback
+  if (m.ok && m.steamAppId && m.genresV !== GENRES_VERSION) return true; // found before the genres from tags
   return now - m.fetchedAt > (m.ok ? REFRESH_MS : RETRY_MS);
 }
 
 const NO_STEAM_MATCH = 'sem correspondência na loja Steam';
 const WIKI_VERSION = 2; // 2: also non-free covers (pilicense=any)
+const GENRES_VERSION = 2;
 
 interface WikiPage {
   index: number;
@@ -164,16 +169,44 @@ interface Assets {
   library_hero_2x?: string;
 }
 
-/** Vertical cover and hero with the hashed paths newer games use. */
-async function storeAssets(appId: string): Promise<{ cover?: string; hero?: string }> {
-  const input = { ids: [{ appid: Number(appId) }], context: { language: 'portuguese', country_code: 'PT' }, data_request: { include_assets: true } };
-  const j = await getJson<{ response?: { store_items?: { assets?: Assets }[] } }>(
+/** Vertical cover, hero and the main user tags, with the hashed paths newer games use. */
+async function storeItem(appId: string): Promise<{ cover?: string; hero?: string; tagIds?: number[] }> {
+  const input = {
+    ids: [{ appid: Number(appId) }],
+    context: { language: 'portuguese', country_code: 'PT' },
+    data_request: { include_assets: true, include_tag_count: 20 }
+  };
+  const j = await getJson<{ response?: { store_items?: { assets?: Assets; tagids?: number[]; tags?: { tagid: number }[] }[] } }>(
     `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`
   );
-  const a = j?.response?.store_items?.[0]?.assets;
-  if (!a?.asset_url_format) return {};
+  const item = j?.response?.store_items?.[0];
+  const tagIds = item?.tags?.map((t) => t.tagid) ?? item?.tagids;
+  const a = item?.assets;
+  if (!a?.asset_url_format) return { tagIds };
   const url = (f?: string) => (f ? ASSETS + a.asset_url_format!.replace('${FILENAME}', f) : undefined);
-  return { cover: url(a.library_capsule_2x ?? a.library_capsule), hero: url(a.library_hero_2x ?? a.library_hero) };
+  return { cover: url(a.library_capsule_2x ?? a.library_capsule), hero: url(a.library_hero_2x ?? a.library_hero), tagIds };
+}
+
+/** Steam tag id → English name, fetched once per run (the list is the same for every game). */
+let tagNames: Promise<Map<number, string>> | undefined;
+function steamTagNames(): Promise<Map<number, string>> {
+  tagNames ??= getJson<{ response?: { tags?: { tagid: number; name: string }[] } }>(
+    'https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english'
+  ).then((j) => {
+    const tags = j?.response?.tags ?? [];
+    if (!tags.length) tagNames = undefined; // try again with the next game
+    return new Map(tags.map((t) => [t.tagid, t.name]));
+  });
+  return tagNames;
+}
+
+/** Store genres plus the user tags that are genres the app knows (Tiros, Terror, Jogos de plataformas…). */
+export function genresFrom(storeGenres: string[] | undefined, tagIds: number[] | undefined, names: Map<number, string>): string[] {
+  const fromTags = (tagIds ?? []).flatMap((id) => {
+    const n = names.get(id);
+    return n && knownGenre(n).length ? [n] : [];
+  });
+  return normalizeGenres([...(storeGenres ?? []), ...fromTags]);
 }
 
 export async function lookup(g: Game): Promise<Meta> {
@@ -185,8 +218,23 @@ export async function lookup(g: Game): Promise<Meta> {
       if (cover) return { cover, source: 'wikipedia', fetchedAt: now, ok: true };
       return { fetchedAt: now, ok: false, error: NO_STEAM_MATCH, wikiTried: WIKI_VERSION };
     }
-    const [details, assets] = await Promise.all([appDetails(appId), storeAssets(appId).catch(() => ({}) as { cover?: string; hero?: string })]);
-    return { steamAppId: appId, genres: details?.genres, header: details?.header, ...assets, fetchedAt: now, ok: !!details };
+    const [details, item, names] = await Promise.all([
+      appDetails(appId),
+      storeItem(appId).catch(() => ({}) as Awaited<ReturnType<typeof storeItem>>),
+      steamTagNames().catch(() => new Map<number, string>())
+    ]);
+    const { tagIds, ...assets } = item;
+    const genres = genresFrom(details?.genres, tagIds, names);
+    return {
+      steamAppId: appId,
+      genres: genres.length ? genres : undefined,
+      // Without the tag names the lookup is retried on the next start
+      genresV: names.size ? GENRES_VERSION : undefined,
+      header: details?.header,
+      ...assets,
+      fetchedAt: now,
+      ok: !!details
+    };
   } catch (e) {
     return { fetchedAt: now, ok: false, error: (e as Error).message };
   }
@@ -194,8 +242,13 @@ export async function lookup(g: Game): Promise<Meta> {
 
 /** Adds cached genres and artwork to a game (mutates and returns it). */
 export function applyMeta(g: Game, m: Meta | undefined): Game {
-  if (!m) return g;
-  if (m.genres?.length) g.genres = m.genres;
+  if (!m) {
+    if (g.genres?.length) g.genres = normalizeGenres(g.genres);
+    return g;
+  }
+  // Store genres first, then what the platform itself sent (Xbox), in the app's names
+  const genres = normalizeGenres([...(m.genres ?? []), ...(g.genres ?? [])]);
+  if (genres.length) g.genres = genres;
   // Store cover first (right shape, works for new games), then what we had, then the wide header
   const chain = [m.cover, ...(g.coverFallbacks ?? []), m.header].filter((u): u is string => !!u && u !== g.coverUrl);
   const unique = [...new Set(chain)];

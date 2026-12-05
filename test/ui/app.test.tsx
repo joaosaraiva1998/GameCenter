@@ -258,7 +258,7 @@ describe('Contas e Definições', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('Cola aqui')).toBeNull());
   });
 
-  it('Xbox and GOG log in on the official page in an app window (the browser hides their code)', async () => {
+  it('Xbox logs in in an app window; GOG in the browser (its human check fails in app windows)', async () => {
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC (alternativa)');
@@ -266,9 +266,10 @@ describe('Contas e Definições', () => {
     expect(within(row('Xbox')).queryByText('Entrar no navegador')).toBeNull();
     fireEvent.click(within(row('Xbox')).getByText('Entrar'));
     await waitFor(() => expect(mock.api.connectAccount).toHaveBeenCalledWith('xbox'));
-    // GOG keeps the browser as a second choice
-    fireEvent.click(within(row('GOG')).getByText('ou no navegador'));
+    fireEvent.click(within(row('GOG')).getByText('Entrar no navegador'));
     await waitFor(() => expect(mock.api.openBrowserLogin).toHaveBeenCalledWith('gog'));
+    // The app window stays as a second choice
+    expect(within(row('GOG')).getByText('Entrar numa janela da app')).toBeTruthy();
   });
 
   it('platforms without login can be linked and unlinked by the user', async () => {

@@ -1,4 +1,5 @@
 import { t as tr } from '../../shared/i18n';
+import { normalizeGenres } from '../../shared/genres';
 import { Game } from '../../shared/types';
 import { openLoginWindow } from './loginWindow';
 import { getToken, setToken, Token } from './store';
@@ -171,7 +172,7 @@ export function xboxFromTitles(titles: TitleHubTitle[]): Game[] {
       installed: false,
       coverUrl: img('Poster') ?? img('BoxArt') ?? httpsUrl(t.displayImage),
       heroUrl: img('SuperHeroArt') ?? img('TitledHeroArt'),
-      genres: t.detail?.genres,
+      genres: t.detail?.genres?.length ? normalizeGenres(t.detail.genres) : undefined,
       lastPlayed: t.titleHistory?.lastTimePlayed,
       install: store,
       launch: store

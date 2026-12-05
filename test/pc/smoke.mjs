@@ -421,12 +421,12 @@ if (firstLinked) {
   const libOff = JSON.parse(await ev(`window.gameCenter.getLibrary().then((l) => JSON.stringify(l.results.flatMap((r) => r.games)))`));
   ok(`${name}: Desligar asks, unlinks and hides its games`, !!(await ev(`window.__confirmText`)) && !(await linkedNow()).includes(p) && libOff.filter((g) => g.platform === p).length === 0, await ev(`window.__confirmText`));
 }
-// GOG and Xbox sign in in an app window ("Entrar"); GOG also offers the browser, whose help
-// explains how to copy the blank page's address
+// Xbox signs in in an app window ("Entrar"); GOG in the browser ("Entrar no navegador"), whose
+// help explains how to copy the blank page's address
 ok('Xbox / Microsoft Store: "Entrar" opens the official login in an app window', await ev(`[...(${rowSel('Xbox / Microsoft Store')})?.querySelectorAll('button') ?? []].some((b) => b.textContent.trim() === 'Entrar')`), await rowText('Xbox / Microsoft Store'));
 {
-  const btn = `[...(${rowSel('GOG')})?.querySelectorAll('button') ?? []].find((b) => b.textContent.includes('no navegador'))`;
-  if (!(await ev(`!!(${btn})`))) ok('GOG: help text', false, 'no "ou no navegador" link');
+  const btn = `[...(${rowSel('GOG')})?.querySelectorAll('button') ?? []].find((b) => b.textContent.includes('Entrar no navegador'))`;
+  if (!(await ev(`!!(${btn})`))) ok('GOG: help text', false, 'no "Entrar no navegador" button');
   else {
     await ev(`(${btn}).click(); true`); await sleep(500);
     a = await actions();

@@ -61,7 +61,7 @@ describe('tray', () => {
     w.emit('minimize', {});
     expect(w.hide).toHaveBeenCalledTimes(2);
     // The icon's menu and a click on it minimize the window
-    tray.menu.find((i) => i.label === 'Minimizar a janela')!.click!();
+    tray.menu.find((i) => i.label === 'Minimizar')!.click!();
     tray.handlers.click();
     expect(w.minimize).toHaveBeenCalledTimes(2);
     appEvents.emit('before-quit');
