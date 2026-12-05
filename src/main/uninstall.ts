@@ -47,12 +47,41 @@ export function addUninstallActions(results: ScanResult[], entries: RegKey[]): v
       let a: Action | undefined;
       if (g.platform === 'steam') a = { kind: 'url', url: `steam://uninstall/${g.platformGameId}` };
       else if (g.platform === 'xbox') a = { kind: 'url', url: 'ms-settings:appsfeatures' };
-      else if (g.platform === 'epic') a = g.install ?? g.launch;
+      else if (g.platform === 'epic') a = epicAction(g, 'uninstall') ?? g.install;
       else if (g.platform !== 'manual') {
         const e = findUninstallEntry(g, entries);
         const cmd = e && parseCommandLine(e.values['uninstallstring']);
         if (cmd) a = /^[a-z][\w.+-]*:\/\//i.test(cmd.exe) ? { kind: 'url', url: cmd.exe } : { kind: 'exe', path: cmd.exe, args: cmd.args };
       }
       if (a) g.uninstallAction = a;
+    }
+}
+
+/** Epic's own link for a game with another action (the launcher asks before uninstalling). */
+function epicAction(g: Game, action: 'uninstall' | 'verify'): Action | undefined {
+  const base = g.install?.kind === 'url' ? g.install.url : undefined;
+  if (!base || !/action=install/.test(base)) return undefined;
+  return { kind: 'url', url: base.replace(/action=install(&silent=true)?/, `action=${action}`) };
+}
+
+/** Launcher that each platform verifies/repairs games in (the user picks the game there). */
+const REPAIR_IN: Partial<Record<Game['platform'], Action>> = {
+  ea: { kind: 'url', url: 'origin2://' },
+  ubisoft: { kind: 'url', url: 'uplay://' },
+  battlenet: { kind: 'url', url: 'battlenet://' },
+  xbox: { kind: 'url', url: 'ms-settings:appsfeatures' }
+};
+
+/**
+ * "Verificar ficheiros" for every platform: Steam and Epic check the game directly; GOG opens
+ * the game in Galaxy; EA, Ubisoft, Battle.net and the Microsoft Store open where they repair it.
+ */
+export function addVerifyActions(results: ScanResult[]): void {
+  for (const r of results)
+    for (const g of r.games) {
+      if (!g.installed || g.verifyAction) continue;
+      if (g.platform === 'epic') g.verifyAction = epicAction(g, 'verify');
+      else if (g.platform === 'gog') g.verifyAction = g.install ?? { kind: 'url', url: `goggalaxy://openGameView/${g.platformGameId}` };
+      else g.verifyAction = REPAIR_IN[g.platform];
     }
 }

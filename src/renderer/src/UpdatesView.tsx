@@ -85,13 +85,13 @@ export function UpdatesView({ games, onOpen, onUpdate, onLaunch, onOpenSteamDown
 
       {pending.length > 0 && (
         <section className="updates-section">
-          <h2>{t('Com atualização')}</h2>
+          <h2>{t('Com Atualização')}</h2>
           <div className="grid list">{pending.sort(byTitle).map(row)}</div>
         </section>
       )}
       {unknown.length > 0 && (
         <section className="updates-section">
-          <h2>{t('Sem informação')}</h2>
+          <h2>{t('Sem Informação')}</h2>
           <p className="muted small">{t('Estas plataformas não indicam se há atualizações. Abrir o jogo pelo launcher aplica as que houver.')}</p>
           <div className="grid list">{unknown.sort(byTitle).map(row)}</div>
         </section>

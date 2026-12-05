@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addUninstallActions, parseCommandLine } from '../src/main/uninstall';
+import { addUninstallActions, addVerifyActions, parseCommandLine } from '../src/main/uninstall';
 import type { ScanResult } from '../src/shared/types';
 
 describe('uninstall', () => {
@@ -32,5 +32,36 @@ describe('uninstall', () => {
     expect(results[1].games[0].uninstallAction).toEqual({ kind: 'exe', path: 'C:\\GOG\\B\\unins000.exe', args: [] });
     expect(results[1].games[1].uninstallAction).toBeUndefined();
     expect(results[2].games[0].uninstallAction).toBeUndefined();
+  });
+
+  it("uses Epic's own uninstall link", () => {
+    const install = { kind: 'url' as const, url: 'com.epicgames.launcher://apps/ns%3Aitem%3AApp?action=install&silent=true' };
+    const results: ScanResult[] = [
+      { platform: 'epic', ok: true, games: [{ id: 'epic:App', platform: 'epic', platformGameId: 'App', title: 'E', installed: true, install }] }
+    ];
+    addUninstallActions(results, []);
+    expect(results[0].games[0].uninstallAction).toEqual({ kind: 'url', url: 'com.epicgames.launcher://apps/ns%3Aitem%3AApp?action=uninstall' });
+  });
+
+  it('gives installed games of every platform a way to verify files', () => {
+    const epicInstall = { kind: 'url' as const, url: 'com.epicgames.launcher://apps/ns%3Aitem%3AApp?action=install&silent=true' };
+    const game = (platform: ScanResult['platform'], o = {}) => ({ id: `${platform}:1`, platform, platformGameId: '1', title: 'X', installed: true, ...o });
+    const results: ScanResult[] = (['epic', 'gog', 'ea', 'ubisoft', 'battlenet', 'xbox', 'manual'] as const).map((p) => ({
+      platform: p,
+      ok: true,
+      games: [game(p, p === 'epic' ? { install: epicInstall } : {}), game(p, { id: `${p}:2`, installed: false })]
+    }));
+    results.push({ platform: 'steam', ok: true, games: [game('steam', { verifyAction: { kind: 'url', url: 'steam://validate/1' } })] });
+    addVerifyActions(results);
+    const v = (p: string) => results.find((r) => r.platform === p)!.games[0].verifyAction;
+    expect(v('epic')).toEqual({ kind: 'url', url: 'com.epicgames.launcher://apps/ns%3Aitem%3AApp?action=verify' });
+    expect(v('gog')).toEqual({ kind: 'url', url: 'goggalaxy://openGameView/1' });
+    expect(v('ea')).toEqual({ kind: 'url', url: 'origin2://' });
+    expect(v('ubisoft')).toEqual({ kind: 'url', url: 'uplay://' });
+    expect(v('battlenet')).toEqual({ kind: 'url', url: 'battlenet://' });
+    expect(v('xbox')).toEqual({ kind: 'url', url: 'ms-settings:appsfeatures' });
+    expect(v('manual')).toBeUndefined();
+    expect(v('steam')).toEqual({ kind: 'url', url: 'steam://validate/1' }); // kept
+    expect(results.every((r) => r.games.filter((g) => !g.installed).every((g) => !g.verifyAction))).toBe(true);
   });
 });

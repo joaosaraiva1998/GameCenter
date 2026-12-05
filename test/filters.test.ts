@@ -27,6 +27,14 @@ describe('filters', () => {
     expect(applyFilters(games, { ...DEFAULT_FILTERS, playtime: 'gt50' }, none, none).map((x) => x.id)).toEqual(['Gama']);
     expect(applyFilters(games, { ...DEFAULT_FILTERS, size: '10to50' }, none, none).map((x) => x.id)).toEqual(['Beta']);
   });
+  it('filters by over 100 GB and over 100/500/1000 h', () => {
+    const big = [...games, g('Enorme', { sizeBytes: 150e9, playtimeMinutes: 700 * 60 }), g('Médio', { playtimeMinutes: 200 * 60 })];
+    const ids = (f: Partial<typeof DEFAULT_FILTERS>) => applyFilters(big, { ...DEFAULT_FILTERS, ...f }, none, none).map((x) => x.id);
+    expect(ids({ size: 'gt100' })).toEqual(['Enorme']);
+    expect(ids({ playtime: 'gt100' })).toEqual(['Enorme', 'Médio']);
+    expect(ids({ playtime: 'gt500' })).toEqual(['Enorme']);
+    expect(ids({ playtime: 'gt1000' })).toEqual([]);
+  });
   it('handles favourites, hidden and sorting', () => {
     const fav = new Set(['Delta']);
     const hid = new Set(['Beta']);

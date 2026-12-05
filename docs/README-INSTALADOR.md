@@ -60,7 +60,7 @@ Ligar uma conta mostra também os jogos que tens mas não instalaste. **O primei
 
 | Plataforma | Como ligar |
 |---|---|
-| **Steam** | **Entrar no navegador** (login na Steam) e depois colas a tua **Web API key** grátis (steamcommunity.com/dev/apikey; domínio `localhost`). Os detalhes de jogo do teu perfil têm de estar públicos. |
+| **Steam** | **Recomendado: Ligar com Web API key.** Crias uma key grátis em steamcommunity.com/dev/apikey (domínio `localhost`) e colas-a; o SteamID é lido da Steam instalada neste PC, sem login. Só se a app não encontrar a conta da Steam no PC é que pede para **entrar no navegador** (login oficial da Steam) para saber o SteamID. Os detalhes de jogo do teu perfil têm de estar públicos. |
 | **Epic Games** | **Entrar no navegador**; no fim a página mostra um texto com `authorizationCode`: copia-o e cola na app. |
 | **GOG** | **Entrar** abre a página oficial do GOG numa janela da app (escreves tu os teus dados). Com "Continuar com Google" a app passa para o navegador: no fim a página fica em branco, carrega **Ctrl+L** e **Ctrl+C** e a app apanha o endereço sozinha. |
 | **Xbox / Microsoft Store** | **Entrar** abre a página da Microsoft numa janela da app. |

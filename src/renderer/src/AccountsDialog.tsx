@@ -132,11 +132,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
     if (r.error !== 'Login cancelado') setError(t(r.error ?? 'Erro desconhecido'));
     return false;
   };
-  // Same steps as Epic: sign in in the browser, then paste what's missing (the Web API key)
-  const startSteam = async () => {
+  // Preferred: paste the Web API key; the SteamID comes from the Steam on this PC. Signing in
+  // in the browser is only needed when this PC has no Steam account to read it from.
+  const startSteam = () => {
     setApiKey('');
     setSteamStep(true);
-    await steamSignIn();
   };
   const finishSteam = () => {
     const key = apiKey.trim();
@@ -320,7 +320,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
               <div className="paste-code">
                 <div className="muted small">
                   {steamId || status.steamDetectedId ? t('Conta Steam: {id}. ', { id: steamId || status.steamDetectedId }) : ''}
-                  {t('Falta a tua Web API key (é grátis):')}{' '}
+                  {t('Cola a tua Web API key (é grátis):')}{' '}
                   <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
                     {t('criar chave')}
                   </a>
@@ -342,8 +342,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                     {t('Concluir')}
                   </button>
                 </div>
+                {!(steamId || status.steamDetectedId) && (
+                  <div className="muted small">{t('Não encontrei a conta Steam deste PC. Entra no navegador só para eu saber o teu SteamID:')}</div>
+                )}
                 <button className="link small" onClick={steamSignIn} disabled={busy !== null}>
-                  {t(busy === 'steam' ? 'Continua no navegador…' : 'Entrar outra vez no navegador')}
+                  {t(busy === 'steam' ? 'Continua no navegador…' : steamId || status.steamDetectedId ? 'Usar outra conta (entrar no navegador)' : 'Entrar no navegador')}
                 </button>
               </div>
             )}
@@ -355,7 +358,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           ) : (
             !steamStep && (
               <button className="primary" onClick={startSteam} disabled={busy !== null}>
-                {t(busy === 'steam' ? 'Continua no navegador…' : 'Entrar no navegador')}
+                {t('Ligar com Web API key')}
               </button>
             )
           )}

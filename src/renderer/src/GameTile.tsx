@@ -7,7 +7,7 @@ import { DownloadIcon, MoreIcon, PlayIcon, StarIcon, UpdateIcon } from './icons'
 import { hasPendingUpdate } from './updates';
 import type { ViewMode } from './filters';
 
-export type RunKind = 'launch' | 'install' | 'folder' | 'uninstall';
+export type RunKind = 'launch' | 'install' | 'folder' | 'verify' | 'uninstall';
 
 export interface TileProps {
   game: Game;
@@ -135,6 +135,7 @@ function TileMenu({ game, favorite, hidden, onRun, onToggleFavorite, onToggleHid
       {item(favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos', onToggleFavorite)}
       {game.installed && game.installPath && item('Abrir pasta do jogo', () => onRun('folder'))}
       {game.installed && game.install && item('Abrir no launcher', () => onRun('install'))}
+      {game.installed && game.verifyAction && item('Verificar ficheiros', () => onRun('verify'))}
       {item(hidden ? 'Mostrar na biblioteca' : 'Ocultar jogo', onToggleHidden)}
       {game.installed && game.uninstallAction && item('Desinstalar…', () => onRun('uninstall'), 'danger')}
     </div>,

@@ -39,7 +39,17 @@ describe('Início', () => {
     await renderApp();
     expect(document.querySelector('.hero')).not.toBeNull();
     expect(cards().length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Por instalar').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('GOG · Por Instalar').length).toBeGreaterThan(0);
+  });
+  it('has one "not installed" row per platform, and titles in title case', async () => {
+    await renderApp();
+    const heads = [...document.querySelectorAll('.row-section h2')].map((h) => h.textContent);
+    expect(heads).toContain('Epic Games · Por Instalar');
+    expect(heads).toContain('GOG · Por Instalar');
+    expect(heads).not.toContain('Steam · Por Instalar'); // every Steam game here is installed
+    expect(heads).toContain('Mais Jogados');
+    const epic = [...document.querySelectorAll('.row-section')].find((s) => s.querySelector('h2')?.textContent === 'Epic Games · Por Instalar')!;
+    expect([...epic.querySelectorAll('.card-title')].map((c) => c.textContent)).toEqual(['Alan Wake']);
   });
 
   it('toggles a favourite from the star on a card', async () => {
@@ -113,7 +123,7 @@ describe('Biblioteca', () => {
     const drawer = document.querySelector('.filter-drawer') as HTMLElement;
     expect(drawer).not.toBeNull();
     fireEvent.click(within(drawer).getByText('Estado'));
-    pickOption('Por instalar');
+    pickOption('Por Instalar');
     expect(libTitles().sort()).toEqual(['Alan Wake', 'The Witcher 3']);
     fireEvent.click(within(drawer).getByText('Limpar'));
     expect(libTitles()).toHaveLength(5);
@@ -258,17 +268,22 @@ describe('Contas e Definições', () => {
     expect(mock.settings().linkedPlatforms).toEqual([]);
   });
 
-  it('Steam works like Epic: browser sign-in, then paste the key', async () => {
+  it('Steam links with the Web API key first; browser sign-in only when no SteamID is found', async () => {
     mock.api.steamSignIn.mockResolvedValue({ ok: true, steamId: '76561197960287930' } as never);
     await renderApp();
     fireEvent.click(within(rail()).getByTitle('Contas'));
     await screen.findByText('Ligadas pelo PC');
     const steamRow = document.querySelector('.steam-account') as HTMLElement;
-    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
-    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    fireEvent.click(within(steamRow).getByText('Ligar com Web API key'));
     const box = await within(steamRow).findByPlaceholderText('Cola aqui a tua Web API key');
+    expect(mock.api.steamSignIn).not.toHaveBeenCalled(); // no browser by default
     expect((box as HTMLInputElement).type).toBe('password');
     fireEvent.change(box, { target: { value: 'KEY123' } });
+    // No Steam account on this (mock) PC: the browser is offered only to learn the SteamID
+    expect((within(steamRow).getByText('Concluir') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(steamRow).getByText('Entrar no navegador'));
+    await waitFor(() => expect(mock.api.steamSignIn).toHaveBeenCalled());
+    await waitFor(() => expect((within(steamRow).getByText('Concluir') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(steamRow).getByText('Concluir'));
     await waitFor(() =>
       expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ steamApiKey: 'KEY123', steamId: '76561197960287930' }))

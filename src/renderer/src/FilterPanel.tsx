@@ -19,9 +19,9 @@ type Opt<T> = [T, string, number?];
 const STATUS: Opt<StatusFilter>[] = [
   ['all', 'Todos'],
   ['installed', 'Instalados'],
-  ['notInstalled', 'Por instalar'],
+  ['notInstalled', 'Por Instalar'],
   ['favorites', '★ Favoritos'],
-  ['updates', 'Com atualização'],
+  ['updates', 'Com Atualização'],
   ['hidden', 'Ocultos']
 ];
 const PLAYTIME: Opt<PlaytimeFilter>[] = [
@@ -29,13 +29,17 @@ const PLAYTIME: Opt<PlaytimeFilter>[] = [
   ['never', 'Nunca jogado'],
   ['lt10', 'Menos de 10 h'],
   ['10to50', '10 a 50 h'],
-  ['gt50', 'Mais de 50 h']
+  ['gt50', 'Mais de 50 h'],
+  ['gt100', 'Mais de 100 h'],
+  ['gt500', 'Mais de 500 h'],
+  ['gt1000', 'Mais de 1000 h']
 ];
 const SIZE: Opt<SizeFilter>[] = [
   ['any', 'Qualquer'],
   ['lt10', 'Menos de 10 GB'],
   ['10to50', '10 a 50 GB'],
-  ['gt50', 'Mais de 50 GB']
+  ['gt50', 'Mais de 50 GB'],
+  ['gt100', 'Mais de 100 GB']
 ];
 const SORT: Opt<SortKey>[] = [
   ['az', 'Nome (A–Z)'],

@@ -130,7 +130,7 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           </ul>
         )}
 
-        <h3>{t('Registos de erros')}</h3>
+        <h3>{t('Registos de Erros')}</h3>
         <p className="muted small">
           {t('A app guarda os erros num ficheiro neste PC, para ajudar a perceber problemas. Não leva palavras-passe, códigos nem chaves, e não é enviado para lado nenhum.')}
         </p>

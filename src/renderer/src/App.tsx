@@ -175,6 +175,15 @@ export function App() {
     if (r.ok) setTimeout(() => void rescan(), 60_000);
   };
 
+  /** Where to finish the check in launchers that cannot be told which game to verify. */
+  const VERIFY_HINT: Partial<Record<Game['platform'], string>> = {
+    gog: 'No GOG Galaxy: Gerir instalação > Verificar/Reparar em {title}.',
+    ea: 'Na app EA: em {title}, ⋯ > Reparar.',
+    ubisoft: 'No Ubisoft Connect: {title} > Propriedades > Verificar ficheiros.',
+    battlenet: 'No Battle.net: {title} > ⚙ > Analisar e reparar.',
+    xbox: 'Nas Definições: {title} > Opções avançadas > Reparar.'
+  };
+
   const run = async (g: Game, which: RunKind | DetailAction) => {
     if (which === 'update' && g.platform === 'steam' && hasPendingUpdate(g)) return steamUpdateNow(g);
     if (which === 'uninstall') return uninstall(g);
@@ -204,7 +213,7 @@ export function App() {
                 : which === 'update'
                   ? 'A abrir a atualização de {title}…'
                   : which === 'verify'
-                    ? 'A verificar {title}…'
+                    ? VERIFY_HINT[g.platform] ?? 'A verificar {title}…'
                     : 'A iniciar {title}…',
             { title: g.title }
           )
@@ -273,7 +282,7 @@ export function App() {
         </button>
         {recent.length > 0 && (
           <div className="rail-recent">
-            <div className="rail-section">{t('Jogados recentemente')}</div>
+            <div className="rail-section">{t('Jogados Recentemente')}</div>
             <div className="recent-list">
               {recent.map((g) => (
                 <button key={g.id} className="recent-item" title={t('{title} · duplo clique para jogar', { title: g.title })} onClick={() => setDetailsId(g.id)} onDoubleClick={() => run(g, 'launch')}>
@@ -354,9 +363,17 @@ export function App() {
                   </button>
                 )}
                 <Row title={t('Favoritos')} games={favGames} onMore={() => openLibrary({ status: 'favorites', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title={t('Mais jogados')} games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
+                <Row title={t('Mais Jogados')} games={mostPlayed} onMore={() => openLibrary({ status: 'installed', sort: 'playtime', platforms: [] })} render={(g) => tile(g, 'card')} />
                 <Row title={t('Instalados')} games={[...installed].sort(byTitle)} onMore={() => openLibrary({ status: 'installed', platforms: [] })} render={(g) => tile(g, 'card')} />
-                <Row title={t('Por instalar')} games={notInstalled} onMore={() => openLibrary({ status: 'notInstalled', platforms: [] })} render={(g) => tile(g, 'card')} />
+                {(Object.keys(PLATFORM_LABELS) as PlatformId[]).map((p) => (
+                  <Row
+                    key={p}
+                    title={t('{platform} · Por Instalar', { platform: t(PLATFORM_LABELS[p]) })}
+                    games={notInstalled.filter((g) => g.platform === p)}
+                    onMore={() => openLibrary({ status: 'notInstalled', platforms: [p] })}
+                    render={(g) => tile(g, 'card')}
+                  />
+                ))}
                 {favGames.length === 0 && visibleGames.length > 0 && (
                   <p className="hint muted small">{t('Dica: carrega na ☆ de um jogo, ou no menu ⋯, para o pores nos Favoritos.')}</p>
                 )}

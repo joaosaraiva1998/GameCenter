@@ -268,9 +268,9 @@ await ev(`document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
 
 // ---------- 5. Início cards ----------
 await nav('Início');
-const cardInst = await ev(`(() => { const c = __t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent === 'Por instalar')?.querySelector('.card'); if (!c) return null; return { title: c.querySelector('.card-title').textContent, disabled: c.querySelector('.card-play').disabled }; })()`);
+const cardInst = await ev(`(() => { const c = __t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent ?.endsWith('Por Instalar'))?.querySelector('.card'); if (!c) return null; return { title: c.querySelector('.card-title').textContent, disabled: c.querySelector('.card-play').disabled }; })()`);
 if (cardInst) {
-  await ev(`__t.click(__t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent === 'Por instalar').querySelector('.card .card-play'))`); await sleep(500);
+  await ev(`__t.click(__t.qa('.row-section').find((s) => s.querySelector('h2')?.textContent ?.endsWith('Por Instalar')).querySelector('.card .card-play'))`); await sleep(500);
   a = await actions();
   const openedDetails = await ev(`!!__t.q('.details')`);
   ok('Início "Por instalar" card button installs (not details)', a.length === 1 && a[0] && !openedDetails, `${cardInst.title}: button disabled=${cardInst.disabled}, action=${JSON.stringify(a[0] ?? null)}, details opened=${openedDetails}`);
