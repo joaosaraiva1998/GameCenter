@@ -103,7 +103,7 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
               <input type="checkbox" checked={s.minimizeToTray !== false} onChange={(e) => setS({ ...s, minimizeToTray: e.target.checked })} />
               <span className="grow">{t('Ao fechar a janela, continuar a correr na área de notificação (junto ao relógio)')}</span>
             </label>
-            <p className="muted small">{t('Para sair de vez, usa "Fechar" no ícone do Game Hub junto ao relógio.')}</p>
+            <p className="muted small">{t('Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.')}</p>
 
             <h3>{t('Registos de Erros')}</h3>
             <p className="muted small">
