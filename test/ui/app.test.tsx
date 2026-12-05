@@ -395,6 +395,55 @@ describe('Capa de um jogo manual', () => {
   });
 });
 
+describe('Linhas do Início', () => {
+  const heads = () => [...document.querySelectorAll('.row-section h2')].map((h) => h.textContent);
+  it('shows installed and not installed rows per platform', async () => {
+    mock = installMockApi();
+    await renderApp();
+    expect(heads()).toEqual(expect.arrayContaining(['Steam · Instalados', 'Epic Games · Instalados', 'Epic Games · Por Instalar', 'GOG · Por Instalar']));
+    expect(heads()).not.toContain('GOG · Instalados'); // no installed GOG game
+  });
+  it('hides the rows turned off in Definições', async () => {
+    mock = installMockApi(undefined, { homeHidden: ['epic:installed', 'mostPlayed'] });
+    await renderApp();
+    expect(heads()).not.toContain('Epic Games · Instalados');
+    expect(heads()).not.toContain('Mais Jogados');
+    expect(heads()).toContain('Epic Games · Por Instalar');
+  });
+  it('Definições › Início turns a row off and saves it', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByLabelText('Steam · Por Instalar'));
+    fireEvent.click(screen.getByLabelText('Steam · Instalados'));
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() =>
+      expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeHidden: ['steam:notInstalled', 'steam:installed'] }))
+    );
+  });
+});
+
+describe('Ordem das linhas do Início', () => {
+  const heads = () => [...document.querySelectorAll('.row-section h2')].map((h) => h.textContent);
+  it('follows the saved order', async () => {
+    mock = installMockApi(undefined, { homeOrder: ['gog:notInstalled', 'epic:notInstalled', 'favorites'] });
+    await renderApp();
+    expect(heads().slice(0, 2)).toEqual(['GOG · Por Instalar', 'Epic Games · Por Instalar']);
+    expect(heads()).toContain('Mais Jogados'); // rows missing from the saved order still show, after
+  });
+  it('moves a row with ↑ in Definições › Início and saves the order', async () => {
+    mock = installMockApi();
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Definições'));
+    fireEvent.click(await screen.findByLabelText('Subir Mais Jogados'));
+    expect((screen.getByLabelText('Subir Mais Jogados') as HTMLButtonElement).disabled).toBe(true); // now first
+    fireEvent.click(screen.getByText('Guardar e atualizar'));
+    await waitFor(() => expect(mock.api.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ homeOrder: expect.arrayContaining(['mostPlayed']) })));
+    const saved = (mock.api.saveSettings.mock.calls.at(-1)![0] as { homeOrder: string[] }).homeOrder;
+    expect(saved.slice(0, 3)).toEqual(['mostPlayed', 'favorites', 'installed']);
+  });
+});
+
 describe('Idioma', () => {
   it('shows the app in English when that language is chosen', async () => {
     mock = installMockApi(undefined, { language: 'en' });

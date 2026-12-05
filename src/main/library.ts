@@ -159,7 +159,8 @@ export function scanAll(): Promise<LibrarySnapshot> {
     );
     // Local-only platforms show their games only after the user links them
     const linked = new Set(settings.linkedPlatforms ?? []);
-    if (await getToken('xbox')) linked.add('xbox'); // signed in to the Xbox account in Contas
+    // Signed in to the account in Contas
+    for (const id of ['xbox', 'epic', 'gog'] as const) if (await getToken(id)) linked.add(id);
     for (const [i, r] of results.entries()) {
       if (!LOCAL_PLATFORMS.includes(r.platform) || linked.has(r.platform) || !r.ok || r.notFound) continue;
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };
@@ -189,6 +190,13 @@ let sizing = false;
 async function fillSizes(): Promise<void> {
   if (sizing) return;
   sizing = true;
+  let measured = 0;
+  const publish = async () => {
+    const now = latest;
+    if (!now) return;
+    await writeJson('library.json', now);
+    listeners.forEach((l) => l(now));
+  };
   try {
     const done = new Set<string>();
     for (;;) {
@@ -200,10 +208,11 @@ async function fillSizes(): Promise<void> {
       const bytes = await dirSize(g.installPath!);
       if (!bytes || !latest) continue;
       for (const r of latest.results) for (const x of r.games) if (x.id === g.id) x.sizeBytes = bytes;
-      await writeJson('library.json', latest);
-      const now = latest;
-      listeners.forEach((l) => l(now));
+      measured++;
+      // Save and refresh the window every few games, not after each one
+      if (measured % 5 === 0) await publish();
     }
+    if (measured % 5) await publish();
   } catch (e) {
     console.error('[tamanho]', e);
   } finally {

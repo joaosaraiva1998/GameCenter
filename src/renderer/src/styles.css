@@ -457,3 +457,12 @@ img.fit { object-fit: contain !important; object-position: center !important; ba
 /* Uninstall: same look as the other entries, red so it isn't clicked by mistake */
 .menu button.danger, .btn-ghost.danger { color: #ff7b7b; }
 .menu button.danger:hover, .btn-ghost.danger:hover { background: #ff5c5c22; color: #ff9a9a; }
+
+/* Definições › Início: which rows the home page shows, and their order */
+.home-rows { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+.home-row { gap: 4px; padding: 2px 4px; border-radius: 6px; }
+.home-row:hover { background: #ffffff0a; }
+.home-row label { gap: 8px; cursor: pointer; }
+.home-row .icon-btn { width: 28px; height: 28px; font-size: 14px; }
+.home-row .icon-btn:disabled { opacity: .25; }
+.home-rows > .link { align-self: flex-start; margin-top: 6px; }

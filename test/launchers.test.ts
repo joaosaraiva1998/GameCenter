@@ -18,3 +18,17 @@ describe('accounts signed into the launchers', () => {
     expect(eaUserId(['machine.ini'])).toBeUndefined();
   });
 });
+
+describe('Epic and GOG Galaxy launcher accounts', () => {
+  it('Epic: only the RememberMe flag is read, never its Data', async () => {
+    const { epicRemembered } = await import('../src/main/accounts/launchers');
+    expect(epicRemembered('[RememberMe]\r\nEnable=True\r\nData=secret\r\n')).toBe(true);
+    expect(epicRemembered('[RememberMe]\nEnable=False\n')).toBe(false);
+    expect(epicRemembered('[Other]\nEnable=True\n')).toBe(false);
+  });
+  it('GOG Galaxy: the user id is the numeric web cache folder', async () => {
+    const { gogUserId } = await import('../src/main/accounts/launchers');
+    expect(gogUserId(['common', '48628349957132247'])).toBe('48628349957132247');
+    expect(gogUserId(['common'])).toBeUndefined();
+  });
+});

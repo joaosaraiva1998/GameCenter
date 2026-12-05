@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ManualGame, PLATFORM_LABELS, PlatformId, ScanResult, Settings } from '../../shared/types';
 import { t, tn } from '../../shared/i18n';
+import { homeRowTitle, moveHomeRow, orderedHomeRows } from './homeRows';
 
 interface Props {
   settings: Settings;
@@ -30,6 +31,10 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
     if (r.notFound) return t('Não encontrada neste PC');
     return tn(r.games.length, '1 jogo', '{n} jogos');
   };
+
+  const homeHidden = s.homeHidden ?? [];
+  const toggleHomeRow = (id: string) =>
+    setS({ ...s, homeHidden: homeHidden.includes(id) ? homeHidden.filter((x) => x !== id) : [...homeHidden, id] });
 
   const togglePlatform = (p: PlatformId) =>
     setS({
@@ -81,6 +86,23 @@ export function SettingsDialog({ settings, results, onClose, onSave }: Props) {
           <span className="grow">{t('Ao fechar a janela, continuar a correr na área de notificação (junto ao relógio)')}</span>
         </label>
         <p className="muted small">{t('Para sair de vez, usa "Sair" no ícone do Game Hub junto ao relógio.')}</p>
+
+        <h3>{t('Início')}</h3>
+        <p className="muted small">{t('Escolhe as linhas que aparecem no Início e a ordem delas (↑ ↓). As linhas sem jogos ficam escondidas.')}</p>
+        <div className="home-rows">
+          {orderedHomeRows(s.homeOrder).map((r, i, all) => (
+            <div key={r.id} className="row home-row">
+              <label className="row grow">
+                <input type="checkbox" checked={!homeHidden.includes(r.id)} onChange={() => toggleHomeRow(r.id)} />
+                {r.platform && <span className={`dot ${r.platform}`} />}
+                <span className="grow">{homeRowTitle(r)}</span>
+              </label>
+              <button className="icon-btn" title={t('Subir')} aria-label={t('Subir {row}', { row: homeRowTitle(r) })} disabled={i === 0} onClick={() => setS({ ...s, homeOrder: moveHomeRow(s.homeOrder, r.id, -1) })}>↑</button>
+              <button className="icon-btn" title={t('Descer')} aria-label={t('Descer {row}', { row: homeRowTitle(r) })} disabled={i === all.length - 1} onClick={() => setS({ ...s, homeOrder: moveHomeRow(s.homeOrder, r.id, 1) })}>↓</button>
+            </div>
+          ))}
+          <button className="link small" onClick={() => setS({ ...s, homeOrder: undefined, homeHidden: [] })}>{t('Repor a ordem e mostrar todas')}</button>
+        </div>
 
         <h3>{t('Plataformas')}</h3>
         <div className="platform-list">

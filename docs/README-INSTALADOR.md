@@ -116,7 +116,7 @@ Vêm da loja Steam; para jogos que não estão na Steam, da Wikipédia. Nos jogo
 |---|---|
 | Programa | A pasta escolhida na instalação (por omissão `%LOCALAPPDATA%\Programs\Game Hub`) |
 | Contas (encriptadas), definições, biblioteca, capas | `%APPDATA%\Game Hub` (ou `%APPDATA%\Game Center` em PCs que já tinham a versão antiga) |
-| Registo de erros | `logs\game-hub.log` dentro dessa pasta de dados (até 2 MB; o anterior em `game-hub.old.log`); o caminho exato aparece em Definições › Registos de erros |
+| Registo de erros | `logs\game-hub.log` dentro dessa pasta de dados (até 512 KB; o anterior em `game-hub.old.log`, cerca de 1 MB no total, gerido pela app); o caminho exato aparece em Definições › Registos de erros |
 
 ## Problemas comuns
 

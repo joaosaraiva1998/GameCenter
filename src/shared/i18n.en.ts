@@ -226,7 +226,6 @@ export const EN: Record<string, string> = {
   "Os detalhes de jogo do teu perfil têm de estar públicos.": "Your profile's game details must be public.",
   "Os jogos da Steam com atualização pendente começam a atualizar já (prioridade alta).\n\nA Steam vai fechar e voltar a abrir. Continuar?": "Steam games with a pending update will start updating now (high priority).\n\nSteam will close and reopen. Continue?",
   "Outros Launchers": "Other Launchers",
-  "Outros launchers (ex.: Hytale)": "Other launchers (e.g. Hytale)",
   "Para sair de vez, usa \"Sair\" no ícone do Game Hub junto ao relógio.": "To quit for good, use \"Quit\" on the Game Hub icon next to the clock.",
   "Pasta": "Folder",
   "Pesquisar na tua biblioteca": "Search your library",
@@ -323,5 +322,13 @@ export const EN: Record<string, string> = {
   "Cola a tua Web API key (é grátis):": "Paste your Web API key (it's free):",
   "Não encontrei a conta Steam deste PC. Entra no navegador só para eu saber o teu SteamID:": "I couldn't find this PC's Steam account. Sign in in the browser just so I learn your SteamID:",
   "Usar outra conta (entrar no navegador)": "Use another account (sign in in the browser)",
-  "Ligar com Web API key": "Link with Web API key"
+  "Ligar com Web API key": "Link with Web API key",
+  "{platform} · Instalados": "{platform} · Installed",
+  "Escolhe as linhas que aparecem no Início e a ordem delas (↑ ↓). As linhas sem jogos ficam escondidas.": "Choose the rows shown on Home and their order (↑ ↓). Rows with no games stay hidden.",
+  "Subir": "Move up",
+  "Descer": "Move down",
+  "Subir {row}": "Move {row} up",
+  "Descer {row}": "Move {row} down",
+  "Repor a ordem e mostrar todas": "Reset the order and show all",
+  "Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.": "Here you link the launchers on this PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net and others) with the account you signed into them with: you confirm before linking, and I show the installed games. I don't read passwords or tokens, and nothing leaves your PC."
 };

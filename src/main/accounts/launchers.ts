@@ -5,9 +5,9 @@ import { env, exists, readText } from '../util/fs';
 import { readUninstallEntries } from '../util/registry';
 
 /**
- * EA, Ubisoft, Battle.net and Hytale have no login for other apps. Instead we use the
- * account the user signed into in the launcher on this PC: only its name is read (never
- * tokens), and the user confirms before linking.
+ * Epic, GOG Galaxy, EA, Ubisoft, Battle.net and Hytale can be linked with the account the
+ * user signed into in the launcher on this PC: only whether there is a session (and its name,
+ * when it is in plain text) is read, never tokens, and the user confirms before linking.
  */
 
 /** "joao@gmail.com" → "j***@gmail.com" */
@@ -45,7 +45,27 @@ export function eaUserId(files: string[]): string | undefined {
   return files.map((f) => f.match(/^user_(\d+)\.ini$/i)?.[1]).find(Boolean);
 }
 
+/** GOG Galaxy keeps a web cache folder per signed-in user, named by the numeric user id. */
+export function gogUserId(dirs: string[]): string | undefined {
+  return dirs.find((d) => /^\d{6,}$/.test(d));
+}
+
+/**
+ * The Epic Games Launcher remembers a signed-in user in [RememberMe] of GameUserSettings.ini.
+ * Only the Enable flag is looked at: the Data line (the launcher's own encrypted login) is never read.
+ */
+export function epicRemembered(ini: string): boolean {
+  let section = '';
+  for (const line of ini.split(/\r?\n/)) {
+    const h = line.match(/^\s*\[(.+)\]\s*$/);
+    if (h) section = h[1];
+    else if (section === 'RememberMe' && /^\s*Enable\s*=\s*True\s*$/i.test(line)) return true;
+  }
+  return false;
+}
+
 const LOCAL = () => env('LOCALAPPDATA', '');
+const PROGRAMDATA = () => env('PROGRAMDATA', 'C:\\ProgramData');
 const ROAMING = () => env('APPDATA', '');
 
 async function hytaleAccount(lib: LibrarySnapshot): Promise<boolean> {
@@ -72,7 +92,9 @@ function hytaleLauncher(lib: LibrarySnapshot): Action | undefined {
 export const LAUNCHER_ACTIONS: Partial<Record<PlatformId, Action>> = {
   ea: { kind: 'url', url: 'origin2://' },
   ubisoft: { kind: 'url', url: 'uplay://' },
-  battlenet: { kind: 'url', url: 'battlenet://' }
+  battlenet: { kind: 'url', url: 'battlenet://' },
+  gog: { kind: 'url', url: 'goggalaxy://' },
+  epic: { kind: 'url', url: 'com.epicgames.launcher://store' }
 };
 
 export async function launcherAccount(id: PlatformId, lib: LibrarySnapshot): Promise<LauncherAccount> {
@@ -94,6 +116,20 @@ export async function launcherAccount(id: PlatformId, lib: LibrarySnapshot): Pro
       const files = await fs.readdir(path.join(LOCAL(), 'Electronic Arts', 'EA Desktop')).catch(() => [] as string[]);
       const uid = eaUserId(files);
       return { signedIn: !!uid, name: uid ? `conta EA n.º …${uid.slice(-4)}` : undefined, open: LAUNCHER_ACTIONS.ea };
+    }
+    case 'epic': {
+      // Older launchers keep it under Windows, newer ones under WindowsEditor
+      let signedIn = false;
+      for (const dir of ['Windows', 'WindowsEditor']) {
+        const ini = await readText(path.join(LOCAL(), 'EpicGamesLauncher', 'Saved', 'Config', dir, 'GameUserSettings.ini'));
+        if (ini && epicRemembered(ini)) signedIn = true;
+      }
+      return { signedIn, name: signedIn ? 'conta Epic' : undefined, open: LAUNCHER_ACTIONS.epic };
+    }
+    case 'gog': {
+      const dirs = await fs.readdir(path.join(PROGRAMDATA(), 'GOG.com', 'Galaxy', 'webcache')).catch(() => [] as string[]);
+      const uid = gogUserId(dirs);
+      return { signedIn: !!uid, name: uid ? `conta GOG n.º …${uid.slice(-4)}` : undefined, open: LAUNCHER_ACTIONS.gog };
     }
     case 'other': {
       const signedIn = await hytaleAccount(lib);

@@ -90,7 +90,7 @@ export interface ScanResult {
 }
 
 /** Platforms without an online login: the user links them to show their installed games */
-export const LOCAL_PLATFORMS: PlatformId[] = ['xbox', 'ea', 'ubisoft', 'battlenet', 'other'];
+export const LOCAL_PLATFORMS: PlatformId[] = ['xbox', 'epic', 'gog', 'ea', 'ubisoft', 'battlenet', 'other'];
 
 export interface ManualGame {
   id: string;
@@ -123,6 +123,13 @@ export interface Settings {
   favorites: string[];
   hidden: string[];
   disabledPlatforms: PlatformId[];
+  /**
+   * Início rows the user turned off in Definições: 'favorites', 'mostPlayed', 'installed',
+   * '<platform>:installed' and '<platform>:notInstalled'. Everything else is shown.
+   */
+  homeHidden?: string[];
+  /** Order of the Início rows chosen in Definições (row ids as above); new rows go at the end */
+  homeOrder?: string[];
   /** Games started from Game Hub: game id → ISO date */
   lastPlayed?: Record<string, string>;
 }

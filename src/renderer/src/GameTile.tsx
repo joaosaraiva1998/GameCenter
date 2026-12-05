@@ -63,7 +63,7 @@ export function Cover({ game, className }: { game: Game; className?: string }) {
     const img = e.currentTarget;
     const box = img.clientWidth / Math.max(1, img.clientHeight);
     const pic = img.naturalWidth / Math.max(1, img.naturalHeight);
-    setFit(box > 0 && pic / box > 1.8);
+    setFit(box > 0 && pic / box > 1.3);
   };
   if (i < sources.length)
     return (
