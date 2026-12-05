@@ -1,4 +1,5 @@
 import { Game } from '../shared/types';
+import { normalizeGenres } from '../shared/genres';
 
 /**
  * Genres and artwork from the Steam store. Steam games use their own app id;
@@ -194,8 +195,10 @@ export async function lookup(g: Game): Promise<Meta> {
 
 /** Adds cached genres and artwork to a game (mutates and returns it). */
 export function applyMeta(g: Game, m: Meta | undefined): Game {
+  if (m?.genres?.length) g.genres = m.genres;
+  // Every store's names for the same genre become one
+  if (g.genres) g.genres = normalizeGenres(g.genres);
   if (!m) return g;
-  if (m.genres?.length) g.genres = m.genres;
   // Store cover first (right shape, works for new games), then what we had, then the wide header
   const chain = [m.cover, ...(g.coverFallbacks ?? []), m.header].filter((u): u is string => !!u && u !== g.coverUrl);
   const unique = [...new Set(chain)];

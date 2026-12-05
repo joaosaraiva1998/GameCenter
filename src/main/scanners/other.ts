@@ -4,7 +4,9 @@ import { readUninstallEntries, RegKey } from '../util/registry';
 import { exists } from '../util/fs';
 
 /** Games that come with their own launcher and no store (found in "Programs and Features"). */
-const KNOWN: { match: RegExp; title: string; exe?: string }[] = [{ match: /^Hytale\b/i, title: 'Hytale' }];
+const KNOWN: { match: RegExp; title: string; exe?: string; genres?: string[] }[] = [
+  { match: /^Hytale\b/i, title: 'Hytale', genres: ['Ação', 'Aventura', 'RPG'] }
+];
 
 /** Exe from a DisplayIcon value such as `"C:\Hytale\Hytale Launcher.exe",0`. */
 export function exeFromIcon(icon?: string): string | undefined {
@@ -25,6 +27,7 @@ export function otherGameFromEntry(k: RegKey): Game | null {
     platformGameId: id,
     title: known.title,
     installed: true,
+    genres: known.genres,
     installPath: dir || (exe ? path.dirname(exe) : undefined),
     launch: exe ? { kind: 'exe', path: exe } : dir ? { kind: 'folder', path: dir } : undefined
   };
