@@ -332,5 +332,12 @@ export const EN: Record<string, string> = {
   "Repor a ordem e mostrar todas": "Reset the order and show all",
   "Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e outros) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.": "Here you link the launchers on this PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net and others) with the account you signed into them with: you confirm before linking, and I show the installed games. I don't read passwords or tokens, and nothing leaves your PC.",
   "Idioma": "Language",
-  "Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “Entrar no navegador” na linha {name} acima.": "Through the launcher I only see installed games. To also see the ones you own but haven't installed, use “Sign in with browser” on the {name} row above."
+  "Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “{button}” na linha {name} acima.": "Through the launcher I only see installed games. To also see the ones you own but haven't installed, use “{button}” on the {name} row above.",
+  "Atenção:": "Note:",
+  "Pelo GOG Galaxy só vejo os jogos que ele já sincronizou neste PC. Para veres a biblioteca toda, usa “{button}” na linha {name} acima.": "Through GOG Galaxy I only see the games it has synced on this PC. To see your whole library, use “{button}” on the {name} row above.",
+  "Desta plataforma só consigo mostrar os jogos instalados: não tem login para outras apps, por isso os que tens por instalar não aparecem.": "For this platform I can only show installed games: it has no sign-in for other apps, so the ones you own but haven't installed don't appear.",
+  "Mesmo com login, a Microsoft só indica os jogos que já jogaste pelo menos uma vez, não todos os que compraste.": "Even when signed in, Microsoft only lists the games you have played at least once, not everything you bought.",
+  "Não ligado: só mostro os jogos instalados. Para veres também os que tens por instalar, usa “{button}”.": "Not linked: I only show installed games. To also see the ones you own but haven't installed, use “{button}”.",
+  "conta Epic": "Epic account",
+  "conta GOG n.º …{id}": "GOG account no. …{id}"
 };

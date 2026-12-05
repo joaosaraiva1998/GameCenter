@@ -29,6 +29,12 @@ const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
   { id: 'other', name: 'Outros Launchers' }
 ];
 
+/** A launcher account's name as the app shows it, in the chosen language */
+export function accountLabel(name: string): string {
+  const gog = /^conta GOG n\.º …(\w+)$/.exec(name);
+  return gog ? t('conta GOG n.º …{id}', { id: gog[1] }) : t(name);
+}
+
 /** Text for a platform without online login, from the last scan. */
 export function localStatus(r: ScanResult | undefined, linked: boolean, account?: string): { found: boolean; text: string } {
   if (!r) return { found: false, text: t('Ainda não procurei. Carrega em Atualizar.') };
@@ -39,7 +45,7 @@ export function localStatus(r: ScanResult | undefined, linked: boolean, account?
   return {
     found: true,
     text: linked
-      ? `${account ? t('Ligado como {name}', { name: t(account) }) : t('Ligado')} · ${jogos}`
+      ? `${account ? t('Ligado como {name}', { name: accountLabel(account) }) : t('Ligado')} · ${jogos}`
       : t('Não ligado · encontrei o launcher e {games}', { games: jogos })
   };
 }
@@ -220,6 +226,25 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
   };
 
   // Plain function (not a component) so the rows are not remounted on every render
+  /** What linking a launcher shows, for the platforms where it isn't the whole library */
+  const launcherNote = (id: PlatformId): string | null => {
+    if (id === 'epic')
+      return status.epic
+        ? null
+        : t('Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “{button}” na linha {name} acima.', {
+            button: t('Entrar no navegador'),
+            name: 'Epic Games'
+          });
+    if (id === 'gog')
+      return status.gog
+        ? null
+        : t('Pelo GOG Galaxy só vejo os jogos que ele já sincronizou neste PC. Para veres a biblioteca toda, usa “{button}” na linha {name} acima.', {
+            button: t('Entrar'),
+            name: 'GOG'
+          });
+    return t('Desta plataforma só consigo mostrar os jogos instalados: não tem login para outras apps, por isso os que tens por instalar não aparecem.');
+  };
+
   const accountRow = (id: OnlineAccountId, name: string) => {
     const acc = status[id];
     return (
@@ -236,6 +261,11 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
                     : 'Não ligado: só mostro os jogos instalados'
                 )}
           </div>
+          {id === 'xbox' && (
+            <div className="muted small launcher-hint">
+              {t('Mesmo com login, a Microsoft só indica os jogos que já jogaste pelo menos uma vez, não todos os que compraste.')}
+            </div>
+          )}
           {acc && id === 'xbox' && (
             <label className="row small muted xbox-played">
               <input
@@ -316,7 +346,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
             <div className="muted small">
               {steamLinked
                 ? t('Ligado como {name}', { name: settings.steamId || status.steamDetectedId || t('conta Steam') })
-                : t('Não ligado: só mostro os jogos instalados')}
+                : t('Não ligado: só mostro os jogos instalados. Para veres também os que tens por instalar, usa “{button}”.', { button: t('Ligar com Web API key') })}
             </div>
             {!steamLinked && steamStep && (
               <div className="paste-code">
@@ -378,27 +408,23 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);
           const acc = launchers[p.id];
           const st = localStatus(results.find((r) => r.platform === p.id), linked, acc?.name);
+          const note = launcherNote(p.id);
           return (
             <div key={p.id} className={`account ${st.found ? '' : 'disabled'}`}>
               <span className={`dot ${p.id}`} />
               <div className="grow">
                 <div className="account-name">{t(p.name)}</div>
                 <div className="muted small">{st.text}</div>
-                {(p.id === 'epic' || p.id === 'gog') && !status[p.id] && (
-                  <div className="muted small launcher-hint">
-                    {t('Pelo launcher só vejo os jogos instalados. Para veres também os que tens por instalar, usa “Entrar no navegador” na linha {name} acima.', {
-                      name: p.id === 'epic' ? 'Epic Games' : 'GOG'
-                    })}
-                  </div>
-                )}
+                {note && linking !== p.id && <div className="muted small launcher-hint">{note}</div>}
                 {!linked && linking === p.id && acc && (
                   <div className="paste-code">
                     {acc.signedIn ? (
                       <>
                         <div className="muted small">
-                          {t('Encontrei a sessão de')} <b>{t(acc.name ?? 'uma conta')}</b>{' '}
+                          {t('Encontrei a sessão de')} <b>{acc.name ? accountLabel(acc.name) : t('uma conta')}</b>{' '}
                           {t('no launcher {name} deste PC. Ligar esta conta ao Game Hub? Mostro os jogos que ela tem instalados aqui; não leio nem guardo palavras-passe.', { name: t(p.name) })}
                         </div>
+                        {note && <div className="small launcher-warn">{t('Atenção:')} {note}</div>}
                         <div className="row">
                           <button className="primary" onClick={() => { setLinking(null); toggleLocal(p.id, p.name, true); }}>{t('Ligar esta conta')}</button>
                           <button className="ghost" onClick={() => setLinking(null)}>{t('Cancelar')}</button>

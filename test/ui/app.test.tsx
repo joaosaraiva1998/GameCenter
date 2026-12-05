@@ -391,6 +391,29 @@ describe('Separadores das Definições', () => {
   });
 });
 
+describe('Notas de "só os instalados" em Contas', () => {
+  it('shows the note on the launcher rows and again before linking', async () => {
+    mock = installMockApi(undefined, {}, [{ platform: 'battlenet', ok: true, games: [], unlinked: { installedCount: 1 } }]);
+    await renderApp();
+    fireEvent.click(within(rail()).getByTitle('Contas'));
+    const row = (name: string) => [...document.querySelectorAll<HTMLElement>('.overlay .account')].find((a) => a.querySelector('.account-name')?.textContent === name)!;
+    await waitFor(() => expect(row('Epic Games Launcher')).toBeTruthy());
+    expect(row('Epic Games Launcher').textContent).toContain('Pelo launcher só vejo os jogos instalados');
+    expect(row('GOG Galaxy').textContent).toContain('Pelo GOG Galaxy só vejo os jogos que ele já sincronizou');
+    for (const n of ['EA app', 'Ubisoft Connect', 'Battle.net', 'Outros Launchers']) expect(row(n).textContent).toContain('só consigo mostrar os jogos instalados');
+    expect(row('Steam').textContent).toContain('Ligar com Web API key');
+    expect(row('Xbox / Microsoft Store').textContent).toContain('só indica os jogos que já jogaste');
+    fireEvent.click(within(row('Battle.net')).getByText('Ligar'));
+    const warn = await waitFor(() => {
+      const w = row('Battle.net').querySelector('.launcher-warn');
+      expect(w).toBeTruthy();
+      return w!;
+    });
+    expect(warn.textContent).toContain('só consigo mostrar os jogos instalados');
+    expect(within(row('Battle.net')).getByText('Ligar esta conta')).toBeTruthy();
+  });
+});
+
 describe('Menu ⋯ dos mosaicos', () => {
   it('opens the game folder from the tile menu', async () => {
     await renderApp();
