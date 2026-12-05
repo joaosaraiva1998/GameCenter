@@ -29,7 +29,7 @@ export function openLoginWindow(opts: {
     });
     // Some login pages refuse embedded browsers; present a plain Chrome user agent.
     win.webContents.setUserAgent(
-      win.webContents.getUserAgent().replace(/ Electron\/\S+/, '').replace(/ game-center\/\S+/i, '')
+      win.webContents.getUserAgent().replace(/ Electron\/\S+/, '').replace(/ game-?(center|hub)\/\S+/i, '')
     );
     let done = false;
     let lastLogged = '';

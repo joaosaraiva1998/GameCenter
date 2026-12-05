@@ -167,9 +167,19 @@ function createWindow(): BrowserWindow {
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   else win.loadFile(path.join(__dirname, '../renderer/index.html'));
   // Errors from the window go to the log file too
+  let resourceErrors = 0;
   win.webContents.on('console-message', (e) => {
     const d = e as unknown as { level?: string | number; message?: string; sourceId?: string; lineNumber?: number };
-    if (d.level === 'error' || d.level === 3) log.error(`[janela] ${d.message} (${d.sourceId ?? ''}:${d.lineNumber ?? ''})`);
+    if (d.level !== 'error' && d.level !== 3) return;
+    // A blocked image repeats once per cover: write the first few, then just say how many more
+    if (/^Loading the (image|media|font)|Content Security Policy|Failed to load resource/.test(d.message ?? '')) {
+      resourceErrors++;
+      if (resourceErrors > 3) {
+        if (resourceErrors === 4) log.error('[janela] mais erros parecidos a carregar recursos; não os escrevo todos');
+        return;
+      }
+    }
+    log.error(`[janela] ${d.message} (${d.sourceId ?? ''}:${d.lineNumber ?? ''})`);
   });
   win.webContents.on('render-process-gone', (_e, d) => log.error('[janela] o processo da janela terminou:', d.reason, d.exitCode));
   win.on('unresponsive', () => log.warn('[janela] a janela deixou de responder'));

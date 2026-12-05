@@ -1,3 +1,4 @@
+import { launcherPage } from '../../shared/launcherPage';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Game, LibrarySnapshot, PlatformId, Settings } from '../../shared/types';
@@ -192,7 +193,9 @@ export function App() {
           ? g.updateAction
           : which === 'verify'
             ? g.verifyAction
-            : g[which];
+            : which === 'page'
+              ? launcherPage(g) ?? g.install
+              : g[which];
     if (!action) return setToast(t('Esta ação não está disponível para este jogo.'));
     let r = await window.gameCenter.run(action);
     if (!r.ok && which === 'launch' && g.launchFallback) r = await window.gameCenter.run(g.launchFallback);
@@ -202,7 +205,7 @@ export function App() {
     setToast(
       r.ok
         ? t(
-            which === 'install'
+            which === 'install' || which === 'page'
               ? 'A abrir {title}…'
               : which === 'folder'
                 ? 'A abrir a pasta de {title}…'

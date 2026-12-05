@@ -45,7 +45,7 @@ export function mergeOnline(local: ScanResult, online: Game[]): ScanResult {
   return {
     ...local,
     notFound: false,
-    notes: (local.notes ?? []).filter((n) => !/Mostro só os instalados|só mostro os instalados|Abre o launcher|Instala o GOG Galaxy|cache do launcher/.test(n)),
+    notes: (local.notes ?? []).filter((n) => !/mostro só os instalados|só mostro os instalados|Abre o launcher|Instala o GOG Galaxy|cache do launcher/i.test(n)),
     games: [...byId.values()]
   };
 }

@@ -22,6 +22,14 @@ describe('online libraries', () => {
     expect(r.notes).toEqual([]);
   });
 
+  it('drops the "only installed" note of every platform once the account is linked', () => {
+    for (const note of [
+      'Só mostro os instalados. A Microsoft não expõe a biblioteca completa localmente.',
+      'A EA não expõe a biblioteca completa localmente, por isso só mostro os instalados.'
+    ])
+      expect(mergeOnline({ platform: 'xbox', ok: true, notes: [note], games: [] }, []).notes).toEqual([]);
+  });
+
   it('sends GOG installs to the web library when Galaxy is missing', () => {
     const local: ScanResult = { platform: 'gog', ok: true, notFound: true, games: [] };
     const r = mergeOnline(local, gogFromProducts([{ id: 1, title: 'Gwent', game_type: 'game' }]));
