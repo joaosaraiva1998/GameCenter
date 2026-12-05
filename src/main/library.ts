@@ -159,7 +159,8 @@ export function scanAll(): Promise<LibrarySnapshot> {
     );
     // Local-only platforms show their games only after the user links them
     const linked = new Set(settings.linkedPlatforms ?? []);
-    if (await getToken('xbox')) linked.add('xbox'); // signed in to the Xbox account in Contas
+    // Signed in to the account in Contas
+    for (const id of ['xbox', 'epic', 'gog'] as const) if (await getToken(id)) linked.add(id);
     for (const [i, r] of results.entries()) {
       if (!LOCAL_PLATFORMS.includes(r.platform) || linked.has(r.platform) || !r.ok || r.notFound) continue;
       results[i] = { ...r, games: [], notes: [], unlinked: { installedCount: r.games.filter((g) => g.installed).length } };

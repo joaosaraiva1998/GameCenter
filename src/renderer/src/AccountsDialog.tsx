@@ -21,6 +21,8 @@ type Busy = null | OnlineAccountId | 'steam';
 const WINDOW_LOGIN: OnlineAccountId[] = ['gog', 'xbox'];
 
 const LOCAL_ONLY: { id: PlatformId; name: string }[] = [
+  { id: 'epic', name: 'Epic Games Launcher' },
+  { id: 'gog', name: 'GOG Galaxy' },
   { id: 'ea', name: 'EA app' },
   { id: 'ubisoft', name: 'Ubisoft Connect' },
   { id: 'battlenet', name: 'Battle.net' },
@@ -370,7 +372,7 @@ export function AccountsDialog({ settings, results, onClose, onChanged }: Props)
 
         <h3>{t('Ligadas pelo PC')}</h3>
         <p className="muted small">
-          {t('A EA, a Ubisoft, a Battle.net e o Hytale não deixam outras apps entrar na conta. Por isso uso a conta com que entraste no launcher deste PC: confirmas tu antes de ligar, e mostro os jogos instalados. Nada sai do teu PC.')}
+          {t('Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e Hytale) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.')}
         </p>
         {LOCAL_ONLY.map((p) => {
           const linked = (settings.linkedPlatforms ?? []).includes(p.id);

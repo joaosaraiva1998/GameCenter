@@ -330,5 +330,6 @@ export const EN: Record<string, string> = {
   "Descer": "Move down",
   "Subir {row}": "Move {row} up",
   "Descer {row}": "Move {row} down",
-  "Repor a ordem e mostrar todas": "Reset the order and show all"
+  "Repor a ordem e mostrar todas": "Reset the order and show all",
+  "Aqui ligas os launchers deste PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net e Hytale) com a conta com que entraste neles: confirmas tu antes de ligar, e mostro os jogos instalados. Não leio palavras-passe nem tokens, e nada sai do teu PC.": "Here you link the launchers on this PC (Epic, GOG Galaxy, EA, Ubisoft, Battle.net and Hytale) with the account you signed into them with: you confirm before linking, and I show the installed games. I don't read passwords or tokens, and nothing leaves your PC."
 };

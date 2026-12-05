@@ -90,7 +90,7 @@ export interface ScanResult {
 }
 
 /** Platforms without an online login: the user links them to show their installed games */
-export const LOCAL_PLATFORMS: PlatformId[] = ['xbox', 'ea', 'ubisoft', 'battlenet', 'other'];
+export const LOCAL_PLATFORMS: PlatformId[] = ['xbox', 'epic', 'gog', 'ea', 'ubisoft', 'battlenet', 'other'];
 
 export interface ManualGame {
   id: string;
